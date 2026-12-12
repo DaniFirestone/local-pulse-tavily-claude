@@ -460,7 +460,7 @@ function render() {
   document.body.classList.toggle("signed-out", signingIn);
   const pill = document.getElementById("modePill");
   pill.hidden = !(st.mode === "demo" || st.business?.demoToday);
-  pill.textContent = st.mode === "demo" ? "Demo mode" : "Illustrative sales · real signals";
+  pill.textContent = st.mode === "demo" ? "Demo mode" : "Sample bakery · real local events";
   if (signingIn) {
     if (st.user && !st.user.viewer && st.ready) { location.hash = "#today"; return; }
     app.innerHTML = viewSignIn(); overlay.innerHTML = ""; paintToast(); return;
