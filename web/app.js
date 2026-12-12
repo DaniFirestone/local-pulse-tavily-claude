@@ -17,7 +17,7 @@ const ORDER = { new: 0, review: 1, accepted: 2, waiting: 3, dismissed: 4, cancel
 
 // UI state that lives only in this browser tab
 const ui = {
-  week: 1, showUnits: false, hoursError: false, showIntro: true, busy: false, back: "today",
+  week: 1, showUnits: false, hoursError: false, signInError: "", showIntro: true, busy: false, back: "today",
   close: { date: null, editing: false, actual: "", left: "", sold: {}, error: false },
   cats: {}, // signalId -> { catId: "35" } unsaved edits on Signal detail
   toast: null,
@@ -396,10 +396,23 @@ function viewSettings() {
 }
 
 function viewSignIn() {
-  return `<div class="center"><div class="card stack" style="max-width:420px;text-align:center;gap:16px;padding:32px">
-    <h1 style="font-size:24px">Local Pulse</h1><p class="muted" style="margin:0">Sign in with the Google account that owns this business.</p>
-    <button class="btn primary big" type="button" data-act="signin">Sign in with Google</button></div></div>`;
+  return `<div class="center"><form class="card stack" data-form="signin" style="width:100%;max-width:400px;gap:14px;padding:32px" novalidate>
+    <h1 style="font-size:24px">Local Pulse</h1><p class="muted" style="margin:0">Sign in to plan with Scales &amp; Scones.</p>
+    <label class="stack" for="si-email" style="gap:4px"><span class="small muted">Email</span><input id="si-email" type="email" autocomplete="username" required></label>
+    <label class="stack" for="si-pass" style="gap:4px"><span class="small muted">Password</span><input id="si-pass" type="password" autocomplete="current-password" required></label>
+    ${ui.signInError ? `<p class="small" role="alert" style="margin:0;font-weight:600">${esc(ui.signInError)}</p>` : ""}
+    <button class="btn primary big" type="submit"${ui.busy ? " disabled" : ""}>Sign in</button>
+    <button class="btn" type="button" data-act="forgot" style="border:none;background:none;color:var(--primary);height:auto;padding:0;align-self:flex-start">Forgot password?</button>
+    <div class="row" style="gap:10px;color:var(--muted)"><span style="flex:1;border-top:1px solid var(--border)"></span><span class="small">or</span><span style="flex:1;border-top:1px solid var(--border)"></span></div>
+    <button class="btn big" type="button" data-act="signin">Sign in with Google</button></form></div>`;
 }
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "That email and password don’t match.", "auth/wrong-password": "That email and password don’t match.",
+  "auth/user-not-found": "That email and password don’t match.", "auth/invalid-email": "Enter a valid email address.",
+  "auth/too-many-requests": "Too many tries. Wait a minute, or reset your password.", "auth/missing-password": "Enter your password.",
+  "auth/user-disabled": "This account is turned off in Firebase.",
+};
+const authMessage = (e) => AUTH_ERRORS[e?.code] || "Couldn’t sign in. Check your email and password.";
 function viewNoData() {
   const st = S();
   return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>${st.error === "no-access" ? "No access yet" : "No business data yet"}</h2>
@@ -434,6 +447,7 @@ function render() {
   const pill = document.getElementById("modePill");
   pill.hidden = !(st.mode === "demo" || st.business?.demoToday);
   pill.textContent = st.mode === "demo" ? "Demo mode" : "Demo data";
+  document.body.classList.toggle("signed-out", !!st.ready && !st.user);
   if (!st.ready) { app.innerHTML = `<p class="muted">Loading…</p>`; return; }
   if (!st.user) { app.innerHTML = viewSignIn(); overlay.innerHTML = ""; return; }
   if (!st.business) { app.innerHTML = viewNoData(); overlay.innerHTML = ""; return; }
@@ -527,11 +541,26 @@ document.addEventListener("click", (e) => {
     return guarded(() => data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), [id]: !on } }));
   }
   if (act === "watchevents") return guarded(async () => { await data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), marketEvents: true } }); toast("Now watching pikeplacemarket.org events. Tavily checks the calendar daily."); });
-  if (act === "signin") return data.signIn().catch((err) => toast(err.message));
+  if (act === "signin") return data.signIn().catch((err) => { if (err?.code !== "auth/popup-closed-by-user") toast(err.message); });
+  if (act === "forgot") {
+    const email = document.getElementById("si-email")?.value.trim();
+    if (!email) { ui.signInError = "Enter your email first, then tap Forgot password."; return render(); }
+    return data.resetPassword(email).then(() => toast("If that email has an account, a reset link is on its way."))
+      .catch(() => toast("If that email has an account, a reset link is on its way."));
+  }
   if (act === "signout") return data.signOutUser();
   if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(`Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"}`); });
   if (act === "load") return guarded(async () => { await data.loadDemoData(false); toast("Demo data loaded."); });
   if (act === "reset") { if (!confirm("Reset all demo data to the Dec 12 state?")) return; return guarded(async () => { ui.cats = {}; ui.close.date = null; await data.loadDemoData(true); toast("Demo data reset."); }); }
+});
+
+document.addEventListener("submit", (e) => {
+  if (e.target.dataset.form !== "signin") return;
+  e.preventDefault();
+  const email = document.getElementById("si-email").value.trim(), pass = document.getElementById("si-pass").value;
+  if (!email || !pass) { ui.signInError = "Enter your email and password."; return render(); }
+  ui.signInError = "";
+  guarded(() => data.signInEmail(email, pass).catch((err) => { ui.signInError = authMessage(err); }));
 });
 
 document.addEventListener("input", (e) => {

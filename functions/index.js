@@ -107,7 +107,7 @@ async function freezeSnapshots(bizId, business) {
 
 async function requireMember(request, bizId) {
   const email = request.auth?.token?.email;
-  if (!email || !request.auth.token.email_verified) throw new HttpsError("unauthenticated", "Sign in first.");
+  if (!email || !(request.auth.token.email_verified || request.auth.token.firebase?.sign_in_provider === "password")) throw new HttpsError("unauthenticated", "Sign in first.");
   if (typeof bizId !== "string" || !/^[a-z0-9-]{1,60}$/.test(bizId)) throw new HttpsError("invalid-argument", "Bad business id.");
   const snap = await db.collection("businesses").doc(bizId).get();
   if (!snap.exists) throw new HttpsError("not-found", "No such business.");
@@ -140,7 +140,7 @@ exports.refreshSignals = onCall({ secrets: [TAVILY_API_KEY], timeoutSeconds: 300
 
 exports.loadDemoData = onCall({ timeoutSeconds: 120 }, async (request) => {
   const email = request.auth?.token?.email;
-  if (!email || !request.auth.token.email_verified) throw new HttpsError("unauthenticated", "Sign in first.");
+  if (!email || !(request.auth.token.email_verified || request.auth.token.firebase?.sign_in_provider === "password")) throw new HttpsError("unauthenticated", "Sign in first.");
   const owner = DEMO_OWNER_EMAIL.value().trim().toLowerCase();
   if (email.toLowerCase() !== owner) throw new HttpsError("permission-denied", "Only the demo owner can load or reset demo data.");
   const bizRef = db.collection("businesses").doc(demo.businessId);

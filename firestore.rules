@@ -8,7 +8,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      // Google accounts are verified; email/password accounts made in the Firebase console are not, so allow those too.
+      // Membership (memberEmails) is still required for any access.
+      return request.auth != null
+        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
     }
     function isMember(bizId) {
       return signedIn() &&

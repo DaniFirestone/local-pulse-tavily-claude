@@ -46,6 +46,12 @@ export async function signIn() {
   const provider = new fb.auth.GoogleAuthProvider();
   await fb.auth.signInWithPopup(fb.a, provider);
 }
+export async function signInEmail(email, password) {
+  await fb.auth.signInWithEmailAndPassword(fb.a, email, password);
+}
+export async function resetPassword(email) {
+  await fb.auth.sendPasswordResetEmail(fb.a, email);
+}
 export async function signOutUser() { if (fb) await fb.auth.signOut(fb.a); }
 
 const who = () => state.user?.email || "demo";
