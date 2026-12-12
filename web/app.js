@@ -243,7 +243,7 @@ function viewSignal(id, from) {
     : s.status === "accepted" ? `<span class="tag ok">In the plan</span><button class="btn big" type="button" data-decide="dismissed">Take it out</button>`
     : s.status === "dismissed" ? `<span class="tag off">Not in the plan</span><button class="btn big" type="button" data-decide="review">Review again</button>` : "";
   return `
-  <a href="${backHref}" style="font-size:14px;text-decoration:none">← ${ui.back === "today" ? "Today" : "Plan"}</a>
+  <nav class="crumb" aria-label="You are here"><a href="${backHref}">← ${ui.back === "today" ? "Today" : "Plan"}</a><span aria-hidden="true">›</span><span aria-current="page">Signal detail</span></nav>
   <div class="row between">
     <div class="stack" style="gap:8px"><div class="row" style="gap:8px"><span class="tag ${cls}">${label}</span>${s.tag ? `<span class="tag neutral" style="font-weight:500">${esc(s.tag)}</span>` : ""}</div>
       <h1 class="${s.status === "cancelled" ? "strike" : ""}">${esc(s.title)}</h1>
@@ -442,6 +442,8 @@ function render() {
   const nav = { today: "today", plan: "plan", signal: r.from === "today" ? "today" : "plan", prep: "prep", lookback: "lookback" }[r.name];
   document.querySelectorAll("[data-nav]").forEach((a) => (a.getAttribute("data-nav") === nav ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   const sb = document.getElementById("settingsBtn"); r.name === "settings" ? sb.setAttribute("aria-current", "page") : sb.removeAttribute("aria-current");
+  const TITLES = { today: "Today", plan: "Plan", signal: "Signal detail", prep: "Prep", lookback: "Look back", settings: "Settings" };
+  document.title = `${TITLES[r.name] || "Today"} · Local Pulse`;
   const views = { today: viewToday, plan: viewPlan, signal: () => viewSignal(r.arg, r.from), prep: () => viewPrep(r.arg), lookback: viewLookBack, settings: viewSettings };
   const focusId = document.activeElement?.id;
   app.innerHTML = (views[r.name] || viewToday)();
