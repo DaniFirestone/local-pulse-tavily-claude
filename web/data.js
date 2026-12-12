@@ -3,7 +3,7 @@ import { firebaseConfig, BUSINESS_ID, FUNCTIONS_REGION } from "./config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 let listeners = [];
-let state = { mode: firebaseConfig ? "firebase" : "demo", user: null, business: null, signals: [], days: {}, ready: false, error: null };
+let state = { mode: firebaseConfig ? "firebase" : "demo", user: null, canEdit: false, business: null, signals: [], days: {}, ready: false, error: null };
 const emit = () => listeners.forEach((fn) => fn(state));
 const set = (patch) => { state = { ...state, ...patch }; emit(); };
 
@@ -21,12 +21,22 @@ export async function start() {
   const app = initializeApp(firebaseConfig);
   fb = { auth, fs, fns, a: auth.getAuth(app), db: fs.getFirestore(app), f: fns.getFunctions(app, FUNCTIONS_REGION) };
   let unsub = [];
+  // Visitors are signed in anonymously and watch live, read-only. The owner signs in with email/password or Google to edit.
   auth.onAuthStateChanged(fb.a, (user) => {
     unsub.forEach((u) => u()); unsub = [];
-    set({ user: user ? { email: user.email, name: user.displayName } : null, business: null, signals: [], days: {}, ready: !user, error: null });
-    if (!user) return;
+    if (!user) {
+      set({ user: null, canEdit: false, business: null, signals: [], days: {}, ready: false, error: null });
+      auth.signInAnonymously(fb.a).catch(() => set({ ready: true, error: "viewer-off" }));
+      return;
+    }
+    set({ user: { uid: user.uid, email: user.email, name: user.displayName, viewer: user.isAnonymous }, canEdit: false, business: null, signals: [], days: {}, ready: false, error: null });
     const bizRef = fs.doc(fb.db, "businesses", BUSINESS_ID);
     const onErr = (e) => set({ ready: true, error: e.code === "permission-denied" ? "no-access" : e.message });
+    if (!user.isAnonymous) {
+      unsub.push(fs.onSnapshot(fs.doc(bizRef, "private", "access"),
+        (snap) => set({ canEdit: snap.exists() && (snap.data().memberEmails || []).includes(user.email) }),
+        () => set({ canEdit: false })));
+    }
     unsub.push(fs.onSnapshot(bizRef, (snap) => set({ business: snap.exists() ? snap.data() : null, ready: true }), onErr));
     unsub.push(fs.onSnapshot(fs.collection(bizRef, "signals"), (q) => set({ signals: q.docs.map((d) => ({ id: d.id, ...d.data() })) }), onErr));
     unsub.push(fs.onSnapshot(fs.collection(bizRef, "days"), (q) => {
@@ -39,7 +49,7 @@ async function startDemo() {
   const res = await fetch("./demo-data.json");
   const data = await res.json();
   const days = {}; data.days.forEach((d) => (days[d.date] = d));
-  set({ user: { email: "demo", name: "Demo" }, business: data.business, signals: data.signals, days, ready: true });
+  set({ user: { email: "demo", name: "Demo", viewer: false }, canEdit: true, business: data.business, signals: data.signals, days, ready: true });
 }
 
 export async function signIn() {
@@ -54,7 +64,8 @@ export async function resetPassword(email) {
 }
 export async function signOutUser() { if (fb) await fb.auth.signOut(fb.a); }
 
-const who = () => state.user?.email || "demo";
+// Decisions and close-outs are signed with the user id, not the email, so viewers never see an address.
+const who = () => state.user?.uid || "demo";
 
 // Owner's call on a signal: status and optional overrides.
 export async function updateSignal(id, patch) {

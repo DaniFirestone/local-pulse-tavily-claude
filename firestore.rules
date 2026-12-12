@@ -1,25 +1,28 @@
 rules_version = '2';
 
-// Owners and staff are listed by email in businesses/{id}.memberEmails.
-// The browser can read its business and write only close-outs, signal decisions and the Settings fields.
+// Visitors (anonymous sign-in) can read everything except the member list, so they can watch the demo live.
+// Owners and staff are listed by email in businesses/{id}/private/access.memberEmails; only they can write,
+// and only close-outs, signal decisions and the Settings fields.
 // Note: "locked" signals (today or earlier) are enforced in the app, not here.
 // Plans, snapshots, Tavily results and the member list are written by Cloud Functions (admin access).
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Anyone signed in (visitors use anonymous sign-in) may READ, so the demo can be watched live.
     function signedIn() {
-      // Google accounts are verified; email/password accounts made in the Firebase console are not, so allow those too.
-      // Membership (memberEmails) is still required for any access.
-      return request.auth != null
-        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
+      return request.auth != null;
     }
+    // Writers must be on the member list in businesses/{id}/private/access, which visitors can't read.
+    // Google accounts are verified; email/password accounts made in the Firebase console are not, so allow those too.
     function isMember(bizId) {
-      return signedIn() &&
-        request.auth.token.email in get(/databases/$(database)/documents/businesses/$(bizId)).data.memberEmails;
+      return request.auth != null
+        && 'email' in request.auth.token && request.auth.token.email is string
+        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password')
+        && request.auth.token.email in get(/databases/$(database)/documents/businesses/$(bizId)/private/access).data.memberEmails;
     }
 
     match /businesses/{bizId} {
-      allow read: if isMember(bizId);
+      allow read: if signedIn();
       // Settings screen: name, hours, typical customers, Tavily source switches. Nothing else.
       allow update: if isMember(bizId)
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -27,18 +30,23 @@ service cloud.firestore {
         && validSettings();
       allow create, delete: if false;
 
-      match /signals/{signalId} {
+      match /private/{docId} {
         allow read: if isMember(bizId);
+        allow write: if false;
+      }
+
+      match /signals/{signalId} {
+        allow read: if signedIn();
         allow update: if isMember(bizId)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'override', 'decidedAt', 'decidedBy'])
           && request.resource.data.status in ['new', 'review', 'accepted', 'dismissed']
-          && request.resource.data.decidedBy == request.auth.token.email;
+          && request.resource.data.decidedBy == request.auth.uid;
         allow create, delete: if false;
       }
 
       match /days/{date} {
-        allow read: if isMember(bizId);
+        allow read: if signedIn();
         allow create: if isMember(bizId)
           && request.resource.data.keys().hasOnly(['date', 'actual', 'sellouts', 'leftovers', 'closedOutAt', 'closedOutBy'])
           && validCloseOut(date);
@@ -50,7 +58,7 @@ service cloud.firestore {
       }
 
       match /sources/{sourceId} {
-        allow read: if isMember(bizId);
+        allow read: if signedIn();
         allow write: if false;
       }
     }
@@ -71,7 +79,7 @@ service cloud.firestore {
         && d.actual is int && d.actual >= 0 && d.actual < 100000
         && d.sellouts is list && d.sellouts.size() <= 50
         && d.leftovers is string && d.leftovers.size() <= 200
-        && d.closedOutBy == request.auth.token.email;
+        && d.closedOutBy == request.auth.uid;
     }
   }
 }

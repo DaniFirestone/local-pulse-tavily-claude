@@ -84,3 +84,6 @@ a.card:hover{border-color:var(--primary)}
 .center{min-height:60vh;display:flex;align-items:center;justify-content:center}
 
 body.signed-out .nav,body.signed-out .actions{display:none}
+.live{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--primary-tint);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px}
+.live a{margin-left:auto;font-weight:600}
+.live .dot{width:8px;height:8px;border-radius:99px;background:var(--primary);box-shadow:0 0 0 3px rgba(11,90,120,.18)}

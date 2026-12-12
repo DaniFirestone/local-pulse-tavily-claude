@@ -31,7 +31,7 @@ You need: a Google account, your Tavily API key (app.tavily.com), and Node.js 22
 1. **Create a project**, e.g. `local-pulse-demo`. Google Analytics is optional.
 2. **Upgrade to the Blaze plan** (bottom-left, "Upgrade"). Cloud Functions and Secret Manager need it. The demo stays inside the free allowance; set a budget alert (e.g. $5) while you're there.
 3. **Build › Firestore Database › Create database**: choose **production mode** and location **us-west1 (Oregon)**.
-4. **Build › Authentication › Get started**, then turn on **Google** and/or **Email/Password** sign-in. For email/password, add your user under **Users**, and under **Settings › User actions** turn off **Enable create (sign-up)** so only accounts you add can sign in.
+4. **Build › Authentication › Get started**, then turn on **Anonymous** (so visitors can watch without an account) and **Google** and/or **Email/Password** sign-in for you. For email/password, add your user under **Users**, and under **Settings › User actions** turn off **Enable create (sign-up)** so only accounts you add can sign in.
 5. **Project settings (gear) › Your apps › Web (`</>`)**: register an app called "Local Pulse". Copy the `firebaseConfig` it shows.
 
 ### 2. In this folder
@@ -60,11 +60,15 @@ You need: a Google account, your Tavily API key (app.tavily.com), and Node.js 22
 
 ### 3. First run
 
-11. Open `https://YOUR-PROJECT-ID.web.app`, sign in with Google, and click **Load demo data**.
+11. Open `https://YOUR-PROJECT-ID.web.app`, click **Owner sign in**, sign in, and click **Load demo data**.
 
 You're live. The Dec 12 demo data is loaded and you're the only member.
 
 ---
+
+## Sharing it while you demo
+
+Share the site link. Visitors are signed in anonymously and see everything **live and read-only**, with a “You’re watching live” banner: when you accept a signal or save a close-out on your laptop, their screens update within a second. Only you (signed in via **Owner sign in**) can change anything. The member list lives in `businesses/{id}/private/access`, which visitors can't read, and decisions are signed with a user id, not an email.
 
 ## Before each demo
 

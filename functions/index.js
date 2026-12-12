@@ -111,7 +111,8 @@ async function requireMember(request, bizId) {
   if (typeof bizId !== "string" || !/^[a-z0-9-]{1,60}$/.test(bizId)) throw new HttpsError("invalid-argument", "Bad business id.");
   const snap = await db.collection("businesses").doc(bizId).get();
   if (!snap.exists) throw new HttpsError("not-found", "No such business.");
-  if (!(snap.data().memberEmails || []).includes(email)) throw new HttpsError("permission-denied", "Not a member of this business.");
+  const access = await snap.ref.collection("private").doc("access").get();
+  if (!(access.data()?.memberEmails || []).includes(email)) throw new HttpsError("permission-denied", "Not a member of this business.");
   return snap.data();
 }
 
@@ -148,7 +149,8 @@ exports.loadDemoData = onCall({ timeoutSeconds: 120 }, async (request) => {
   if (existing.exists && !request.data?.reset) throw new HttpsError("already-exists", "Demo data is already loaded. Use Reset.");
   if (existing.exists) await db.recursiveDelete(bizRef);
   const batch = db.batch();
-  batch.set(bizRef, { ...demo.business, memberEmails: [email], loadedAt: FieldValue.serverTimestamp() });
+  batch.set(bizRef, { ...demo.business, loadedAt: FieldValue.serverTimestamp() });
+  batch.set(bizRef.collection("private").doc("access"), { memberEmails: [email] });
   for (const { id, ...signal } of demo.signals) batch.set(bizRef.collection("signals").doc(id), signal);
   for (const d of demo.days) batch.set(bizRef.collection("days").doc(d.date), d);
   await batch.commit();

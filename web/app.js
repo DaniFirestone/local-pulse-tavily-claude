@@ -38,6 +38,8 @@ const clock = (min, full) => { let h = Math.floor(min / 60) % 24; const m = min 
 const hm = (min) => String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
 
 const S = () => data.getState();
+const canEdit = () => S().mode === "demo" || S().canEdit === true;
+const isViewer = () => S().mode === "firebase" && !canEdit();
 const B = () => S().business;
 const sigs = () => S().signals;
 const today = () => todayIn(B().timezone, B().demoToday);
@@ -115,9 +117,10 @@ function viewToday() {
         ${q.waiting.length ? `<span class="tag hot" style="align-self:flex-start">${q.waiting.length} to review</span>` : ""}
         <span class="small up">Bake sheet →</span></a>`; }).join("")}</div>
   </section>
-  ${closedOut ? `<section class="card row between" aria-labelledby="closed"><div class="stack" style="gap:4px;flex:1 1 360px"><h2 id="closed" style="font-size:16px">Closed out for today</h2>
+  ${!canEdit() && !closedOut ? `<section class="card stack" style="gap:4px"><h2 style="font-size:16px">At close</h2><span class="small muted">The owner enters today’s customer count and sell-outs at close. Look back updates the moment they save.</span></section>`
+  : closedOut ? `<section class="card row between" aria-labelledby="closed"><div class="stack" style="gap:4px;flex:1 1 360px"><h2 id="closed" style="font-size:16px">Closed out for today</h2>
       <p style="margin:0;font-size:14px;color:#3E434A">${fmt(saved.actual)} customers, ${pct1(saved.actual / Math.max(p.planned, 1) - 1)} vs. the ${fmt(p.planned)} planned. ${soldText ? "Sold out: " + esc(soldText) + "." : "Nothing sold out."}${saved.leftovers ? " Left over: " + esc(saved.leftovers) + "." : ""}</p></div>
-      <div class="row" style="gap:8px"><button class="btn" type="button" data-act="editclose">Edit</button><a class="btn primary" href="#lookback">See Look back</a></div></section>`
+      <div class="row" style="gap:8px">${canEdit() ? `<button class="btn" type="button" data-act="editclose">Edit</button>` : ""}<a class="btn primary" href="#lookback">See Look back</a></div></section>`
   : `<section class="card stack" aria-labelledby="close" style="gap:18px">
     <div class="stack" style="gap:2px"><h2 id="close" style="font-size:16px">At close</h2><span class="small muted">About a minute. Look back learns from it.</span></div>
     <div class="row"><label for="total" style="flex:1 1 280px" class="stack"><strong>Customers today</strong><span class="small muted">Transaction count from your register</span></label>
@@ -203,7 +206,7 @@ function sigRow(s, from) {
     <span class="strong" style="color:${s.status === "accepted" && eff.startsWith("+") ? "var(--primary)" : pending ? "var(--ink)" : "var(--muted)"}">${esc(eff)}</span>
     ${s.status === "cancelled" ? `<span class="small up">Removed automatically</span>`
       : s.status === "waiting" ? "" : `<a class="small" href="${href}" style="font-weight:600">${pending ? "Review" : "View"} →</a>`}
-    ${pending && signalDates(s).length ? `<button class="btn" type="button" data-accept="${esc(s.id)}" style="height:36px">Accept</button>` : ""}
+    ${pending && signalDates(s).length && canEdit() ? `<button class="btn" type="button" data-accept="${esc(s.id)}" style="height:36px">Accept</button>` : ""}
   </div>`;
 }
 
@@ -234,7 +237,8 @@ function viewSignal(id, from) {
   const mix = (fn) => b.categories.reduce((t, c) => t + c.mix * fn(c.id), 0);
   const formula = s.terms ? (s.terms.reduce((t, x) => t + x.v, 0) * (s.factors || []).reduce((t, f) => t * f.v, 1)) : null;
   const edited = Object.keys(edits).length > 0 || !!s.override?.categoryEffects;
-  const actions = locked ? `<span class="tag neutral">${days[0] === today() ? "Locked in · today’s plan is set" : "Locked in"}</span>`
+  const actions = !canEdit() ? `<span class="tag ${cls}">${pending ? "Waiting for the owner" : s.status === "accepted" ? "In the plan" : "Not in the plan"}</span>`
+    : locked ? `<span class="tag neutral">${days[0] === today() ? "Locked in · today’s plan is set" : "Locked in"}</span>`
     : pending ? `<button class="btn big" type="button" data-decide="dismissed">Dismiss</button><button class="btn primary big" type="button" data-decide="accepted">Accept</button>`
     : s.status === "accepted" ? `<span class="tag ok">In the plan</span><button class="btn big" type="button" data-decide="dismissed">Take it out</button>`
     : s.status === "dismissed" ? `<span class="tag off">Not in the plan</span><button class="btn big" type="button" data-decide="review">Review again</button>` : "";
@@ -266,16 +270,16 @@ function viewSignal(id, from) {
     <thead><tr><th>Day</th><th>Typical</th><th>This signal</th><th>Planned</th><th class="left">Note</th></tr></thead>
     <tbody>${numeric.map((d) => { const p = planFor(b, sigs(), d); return `<tr><th>${esc(longDay(d))}</th><td class="muted">${fmt(p.typical)}</td><td>${pct(effectOn(s, d))}</td><td class="strong">${p.closed ? "—" : fmt(p.planned)}</td><td class="left muted">${esc((s.notes || {})[d] || "")}</td></tr>`; }).join("")}</tbody></table></div></section>` : ""}
   ${s.categoryEffects ? `<section class="card stack"><div class="row between"><div class="stack" style="gap:2px"><h3>Effect by category</h3><span class="small muted">Change any number. Bake sheets follow your call once the signal is accepted.</span></div>
-      ${edited && !locked ? `<button class="btn" type="button" data-act="resetcats">Back to suggested</button>` : ""}</div>
+      ${edited && !locked && canEdit() ? `<button class="btn" type="button" data-act="resetcats">Back to suggested</button>` : ""}</div>
     <div class="scroll"><table class="t" style="min-width:560px"><thead><tr><th style="width:34%">Category</th><th>Suggested</th><th>Your call</th><th class="left">Commit by</th></tr></thead>
     <tbody>${b.categories.map((c) => { const start = single ? startDay(single, c.leadDays) : today();
       const commit = c.commit === "morning" ? `${WD[weekday(single || today())]} morning` : c.commit === "order" ? `Milk order ${shortDay(start)}` : shortDay(start);
       return `<tr><th>${esc(c.name)}</th><td class="muted">${pct(s.categoryEffects[c.id] || 0)}</td>
-        <td><label class="sr" for="cat-${c.id}">Your call for ${esc(c.name)}</label><input id="cat-${c.id}" data-cat="${esc(c.id)}" type="number" step="1" value="${esc(edits[c.id] ?? Math.round(categoryEffect(s, c.id) * 100))}" style="width:84px;height:36px;text-align:right"${locked ? " disabled" : ""}> %</td>
+        <td><label class="sr" for="cat-${c.id}">Your call for ${esc(c.name)}</label><input id="cat-${c.id}" data-cat="${esc(c.id)}" type="number" step="1" value="${esc(edits[c.id] ?? Math.round(categoryEffect(s, c.id) * 100))}" style="width:84px;height:36px;text-align:right"${locked || !canEdit() ? " disabled" : ""}> %</td>
         <td class="left muted">${esc(commit)}</td></tr>`; }).join("")}</tbody>
     <tfoot><tr><th>Overall (by sales mix)</th><td>${pct(mix((c) => s.categoryEffects[c] || 0))}</td><td>${pct(mix(catVal))}</td><td></td></tr></tfoot></table></div>
-    ${s.status === "accepted" && Object.keys(edits).length && !locked ? `<button class="btn primary" type="button" data-act="savecats" style="align-self:flex-end">Save my numbers</button>` : ""}</section>` : ""}
-  ${!days.length && pending ? `<section class="card stack"><h3>Score it</h3><span class="small muted">Tavily found this but couldn’t place it. Pick the day it affects and how much.</span>
+    ${s.status === "accepted" && Object.keys(edits).length && !locked && canEdit() ? `<button class="btn primary" type="button" data-act="savecats" style="align-self:flex-end">Save my numbers</button>` : ""}</section>` : ""}
+  ${!days.length && pending && canEdit() ? `<section class="card stack"><h3>Score it</h3><span class="small muted">Tavily found this but couldn’t place it. Pick the day it affects and how much.</span>
     <div class="row"><label class="stack" for="nd"><span class="small muted">Day</span><input id="nd" data-newdate type="date" min="${today()}" max="${lastDay()}" style="width:180px"></label>
     <label class="stack" for="ne"><span class="small muted">Customers %</span><input id="ne" data-neweff type="number" step="1" placeholder="e.g. 5" style="width:120px"></label></div></section>` : ""}`;
 }
@@ -364,40 +368,42 @@ function viewLookBack() {
     <tfoot><tr><th>Average</th><td class="left muted" style="font-weight:400">size of miss</td><td></td><td></td><td></td><td>${(avg("m2") * 100).toFixed(1)}%</td><td class="up">${(avg("mc") * 100).toFixed(1)}%</td><td></td></tr></tfoot></table></div></section>
   ${worst ? `<section class="card row between"><div class="stack" style="flex:1 1 420px;gap:6px"><h3>Biggest miss: ${worst.date === t ? "today, " : ""}${esc(longDay(worst.date))}${worst.mainSignal && worst.mainSignal !== "—" ? ", " + esc(worst.mainSignal) : ""}</h3>
     <p style="margin:0;font-size:14px;color:#3E434A">${esc(missAdvice(worst))}</p></div>
-    ${lateFind(worst) ? (watching ? `<span class="tag ok">Watching the Market’s events</span>` : `<button class="btn primary big" type="button" data-act="watchevents"${ui.busy ? " disabled" : ""}>Watch pikeplacemarket.org events</button>`) : ""}</section>` : ""}`;
+    ${lateFind(worst) && (watching || canEdit()) ? (watching ? `<span class="tag ok">Watching the Market’s events</span>` : `<button class="btn primary big" type="button" data-act="watchevents"${ui.busy ? " disabled" : ""}>Watch pikeplacemarket.org events</button>`) : ""}</section>` : ""}`;
 }
 
 // ---------- Settings ----------
 function viewSettings() {
   const b = B(), st = S();
   const bad = ui.hoursError;
+  const ro = canEdit() ? "" : " disabled";
   const count = (src) => sigs().filter((s) => s.source === src).length;
   return `
-  <div class="row between"><div class="stack" style="gap:6px"><h1>Settings</h1><p class="muted" style="margin:0">${st.mode === "demo" ? "Demo mode: changes last until you reload." : "Changes apply right away to every screen."}</p></div>
+  <div class="row between"><div class="stack" style="gap:6px"><h1>Settings</h1><p class="muted" style="margin:0">${st.mode === "demo" ? "Demo mode: changes last until you reload." : canEdit() ? "Changes apply right away to every screen." : "View only. The owner’s changes show up here live."}</p></div>
     <a class="btn primary big" href="#${esc(ui.back || "today")}">Done</a></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
     <section class="card stack" style="gap:14px"><h3>Business</h3>
-      <label class="stack" for="bizname"><span class="small muted">Name</span><input id="bizname" type="text" maxlength="60" data-biz="name" value="${esc(b.name)}"></label>
-      <div class="row"><label class="stack" for="opens"><span class="small muted">Opens</span><input id="opens" type="time" data-biz="opens" value="${esc(b.opens)}"></label>
-        <label class="stack" for="closes"><span class="small muted">Closes</span><input id="closes" type="time" data-biz="closes" value="${esc(b.closes)}"${bad ? ' aria-invalid="true"' : ""}></label></div>
+      <label class="stack" for="bizname"><span class="small muted">Name</span><input id="bizname" type="text" maxlength="60" data-biz="name" value="${esc(b.name)}"${ro}></label>
+      <div class="row"><label class="stack" for="opens"><span class="small muted">Opens</span><input id="opens" type="time" data-biz="opens" value="${esc(b.opens)}"${ro}></label>
+        <label class="stack" for="closes"><span class="small muted">Closes</span><input id="closes" type="time" data-biz="closes" value="${esc(b.closes)}"${bad ? ' aria-invalid="true"' : ""}${ro}></label></div>
       ${bad ? `<p class="small" style="margin:0;font-weight:600">Closing time needs to be after opening time. Kept ${esc(clock(toMin(b.opens)))} – ${esc(clock(toMin(b.closes)))}.</p>` : ""}
       <span class="small muted">${esc(b.location)}${Object.values(b.specialHours || {}).map((x) => " · " + x.note).join("")}</span></section>
     <section class="card stack" style="gap:14px"><div class="stack" style="gap:2px"><h3>Typical customers by weekday</h3><span class="small muted">Your baseline before any signals. Sales history replaces this once your POS is connected.</span></div>
-      <div class="row" style="gap:8px">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<label class="stack" for="base${i}" style="gap:2px"><span class="small muted">${WD[i]}</span><input id="base${i}" type="number" min="0" max="5000" data-base="${i}" value="${esc(b.typicalByWeekday[i])}" style="width:76px"></label>`).join("")}</div></section>
+      <div class="row" style="gap:8px">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<label class="stack" for="base${i}" style="gap:2px"><span class="small muted">${WD[i]}</span><input id="base${i}" type="number" min="0" max="5000" data-base="${i}" value="${esc(b.typicalByWeekday[i])}" style="width:76px"${ro}></label>`).join("")}</div></section>
   </div>
   <section class="card stack" style="gap:12px"><div class="stack" style="gap:2px"><h3>What Tavily watches</h3><span class="small muted">Checked daily at 6:00 AM, about ${esc(b.radiusMiles)} miles around you. Turn one off and its signals leave the plan.</span></div>
     ${(b.sources || []).map((s) => { const on = (b.sourcesOn || {})[s.id] !== false, n = count(s.id);
       return `<div class="row between" style="border-top:1px solid var(--border-soft);padding-top:12px"><div class="stack" style="gap:2px;flex:1 1 260px"><strong style="font-size:14px">${esc(s.name)}</strong><span class="small muted">${esc(s.site)} · ${n ? n + (n === 1 ? " signal" : " signals") : "No signals yet"}</span></div>
-        <button class="chip" type="button" role="switch" aria-checked="${on}" data-source="${esc(s.id)}">${on ? "On" : "Off"}</button></div>`; }).join("")}
-    <div class="row" style="gap:8px;border-top:1px solid var(--border-soft);padding-top:12px"><button class="btn" type="button" data-act="refresh"${ui.busy ? " disabled" : ""}>Refresh signals now</button>
-      <span class="small muted">New results arrive as “New” signals with no effect until you score and accept them.</span></div></section>
-  <section class="card row between"><div class="stack" style="gap:4px;flex:1 1 320px"><h3>Demo data</h3><span class="small muted">Reset puts every signal, plan snapshot, close-out and setting back to the Dec 12 demo state. Use it before each run-through.</span></div>
-    <div class="row" style="gap:8px"><button class="btn" type="button" data-act="reset"${ui.busy ? " disabled" : ""}>Reset demo data</button>${st.mode === "firebase" ? `<button class="btn" type="button" data-act="signout">Sign out</button>` : ""}</div></section>`;
+        <button class="chip" type="button" role="switch" aria-checked="${on}" data-source="${esc(s.id)}"${ro}>${on ? "On" : "Off"}</button></div>`; }).join("")}
+    ${!canEdit() ? "" : `<div class="row" style="gap:8px;border-top:1px solid var(--border-soft);padding-top:12px"><button class="btn" type="button" data-act="refresh"${ui.busy ? " disabled" : ""}>Refresh signals now</button>
+      <span class="small muted">New results arrive as “New” signals with no effect until you score and accept them.</span></div>`}</section>
+  ${st.user?.viewer ? "" : `<section class="card row between"><div class="stack" style="gap:4px;flex:1 1 320px"><h3>Demo data</h3><span class="small muted">Reset puts every signal, plan snapshot, close-out and setting back to the Dec 12 demo state. Use it before each run-through.</span></div>
+    <div class="row" style="gap:8px"><button class="btn" type="button" data-act="reset"${ui.busy ? " disabled" : ""}>Reset demo data</button>${st.mode === "firebase" ? `<button class="btn" type="button" data-act="signout">Sign out</button>` : ""}</div></section>`}`;
 }
 
 function viewSignIn() {
   return `<div class="center"><form class="card stack" data-form="signin" style="width:100%;max-width:400px;gap:14px;padding:32px" novalidate>
-    <h1 style="font-size:24px">Local Pulse</h1><p class="muted" style="margin:0">Sign in to plan with Scales &amp; Scones.</p>
+    <a href="#today" class="small" style="text-decoration:none">← Back to the live view</a>
+    <h1 style="font-size:24px">Owner sign in</h1><p class="muted" style="margin:0">Sign in to plan with Scales &amp; Scones. Visitors don’t need an account.</p>
     <label class="stack" for="si-email" style="gap:4px"><span class="small muted">Email</span><input id="si-email" type="email" autocomplete="username" required></label>
     <label class="stack" for="si-pass" style="gap:4px"><span class="small muted">Password</span><input id="si-pass" type="password" autocomplete="current-password" required></label>
     ${ui.signInError ? `<p class="small" role="alert" style="margin:0;font-weight:600">${esc(ui.signInError)}</p>` : ""}
@@ -415,8 +421,14 @@ const AUTH_ERRORS = {
 const authMessage = (e) => AUTH_ERRORS[e?.code] || "Couldn’t sign in. Check your email and password.";
 function viewNoData() {
   const st = S();
-  return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>${st.error === "no-access" ? "No access yet" : "No business data yet"}</h2>
-    <p class="muted" style="margin:0">${st.error === "no-access" ? `${esc(st.user?.email)} isn’t a member of this business. If you’re the owner and this is a fresh project, load the demo data.` : "Load the Scales &amp; Scones demo data to start. Only the email set as DEMO_OWNER_EMAIL can do this."}</p>
+  if (st.error === "viewer-off") return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>Viewing isn’t switched on yet</h2>
+    <p class="muted" style="margin:0">Turn on <strong>Anonymous</strong> sign-in in Firebase Authentication so visitors can watch, or sign in as the owner.</p>
+    <a class="btn primary" href="#signin" style="align-self:flex-start">Owner sign in</a></div></div>`;
+  if (st.user?.viewer) return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>Not set up yet</h2>
+    <p class="muted" style="margin:0">The owner hasn’t loaded the demo data. Check back in a moment.</p>
+    <a class="small" href="#signin">Owner sign in</a></div></div>`;
+  return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>No business data yet</h2>
+    <p class="muted" style="margin:0">Load the Scales &amp; Scones demo data to start. Only the email set as DEMO_OWNER_EMAIL can do this.</p>
     <div class="row" style="gap:8px"><button class="btn primary" type="button" data-act="load"${ui.busy ? " disabled" : ""}>Load demo data</button>${st.mode === "firebase" ? `<button class="btn" type="button" data-act="signout">Sign out</button>` : ""}</div></div></div>`;
 }
 
@@ -444,12 +456,17 @@ function route() { const [name, a, b2] = (location.hash.slice(1) || "today").spl
 
 function render() {
   const st = S();
+  const signingIn = location.hash.startsWith("#signin");
+  document.body.classList.toggle("signed-out", signingIn);
   const pill = document.getElementById("modePill");
   pill.hidden = !(st.mode === "demo" || st.business?.demoToday);
-  pill.textContent = st.mode === "demo" ? "Demo mode" : "Demo data";
-  document.body.classList.toggle("signed-out", !!st.ready && !st.user);
+  pill.textContent = st.mode === "demo" ? "Demo mode" : "Illustrative sales · real signals";
+  if (signingIn) {
+    if (st.user && !st.user.viewer && st.ready) { location.hash = "#today"; return; }
+    app.innerHTML = viewSignIn(); overlay.innerHTML = ""; paintToast(); return;
+  }
   if (!st.ready) { app.innerHTML = `<p class="muted">Loading…</p>`; return; }
-  if (!st.user) { app.innerHTML = viewSignIn(); overlay.innerHTML = ""; return; }
+  if (!st.user) { app.innerHTML = `<p class="muted">Loading…</p>`; return; }
   if (!st.business) { app.innerHTML = viewNoData(); overlay.innerHTML = ""; return; }
   document.getElementById("bizName").textContent = st.business.name?.trim() || "Your business";
   const r = route();
@@ -459,7 +476,9 @@ function render() {
   const sb = document.getElementById("settingsBtn"); r.name === "settings" ? sb.setAttribute("aria-current", "page") : sb.removeAttribute("aria-current");
   const views = { today: viewToday, plan: viewPlan, signal: () => viewSignal(r.arg, r.from), prep: () => viewPrep(r.arg), lookback: viewLookBack, settings: viewSettings };
   const focusId = document.activeElement?.id;
-  app.innerHTML = (views[r.name] || viewToday)();
+  document.getElementById("editBiz").hidden = !!st.user?.viewer;
+  const banner = isViewer() ? `<div class="live" role="status"><span class="dot" aria-hidden="true"></span><span><strong>You’re watching live.</strong> Changes appear here as they’re made.</span><a href="#signin" class="small">Owner sign in</a></div>` : "";
+  app.innerHTML = banner + (views[r.name] || viewToday)();
   if (focusId && /^(base\d|bizname|opens|closes|total|left|cat-\w+)$/.test(focusId)) { const el = document.getElementById(focusId); if (el) { el.focus(); try { const v = el.value; el.value = ""; el.value = v; } catch { /* number inputs */ } } }
   overlay.innerHTML = r.name === "today" && ui.showIntro ? introPanel() : "";
   paintToast();
@@ -487,9 +506,11 @@ async function decide(id, status, extra = {}) {
   toast(text.trim(), "Undo", () => guarded(async () => { await data.updateSignal(id, before); toast(`Undone. “${s.title}” is back to ${STATUS[before.status]?.[0].toLowerCase() || before.status}.`); }));
 }
 
+const WRITE_ACTS = ["saveclose", "editclose", "resetcats", "savecats", "watchevents", "refresh", "reset"];
 document.addEventListener("click", (e) => {
   const el = e.target.closest("button"); if (!el) return;
   const act = el.dataset.act;
+  if (!canEdit() && S().business && !(act === "reset" && !S().user?.viewer) && (WRITE_ACTS.includes(act) || el.dataset.accept || el.dataset.decide || el.dataset.source || el.dataset.sold)) return;
   if (el.id === "editBiz") return (location.hash = "#settings");
   if (el.id === "settingsBtn") return (location.hash = "#settings");
   if (act === "toast") { const fn = ui.toast?.fn; ui.toast = null; paintToast(); return fn && fn(); }
@@ -541,14 +562,14 @@ document.addEventListener("click", (e) => {
     return guarded(() => data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), [id]: !on } }));
   }
   if (act === "watchevents") return guarded(async () => { await data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), marketEvents: true } }); toast("Now watching pikeplacemarket.org events. Tavily checks the calendar daily."); });
-  if (act === "signin") return data.signIn().catch((err) => { if (err?.code !== "auth/popup-closed-by-user") toast(err.message); });
+  if (act === "signin") return data.signIn().then(() => { location.hash = "#today"; }).catch((err) => { if (err?.code !== "auth/popup-closed-by-user") toast(err.message); });
   if (act === "forgot") {
     const email = document.getElementById("si-email")?.value.trim();
     if (!email) { ui.signInError = "Enter your email first, then tap Forgot password."; return render(); }
     return data.resetPassword(email).then(() => toast("If that email has an account, a reset link is on its way."))
       .catch(() => toast("If that email has an account, a reset link is on its way."));
   }
-  if (act === "signout") return data.signOutUser();
+  if (act === "signout") return data.signOutUser().then(() => { location.hash = "#today"; toast("Signed out. You’re back on the live view."); });
   if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(`Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"}`); });
   if (act === "load") return guarded(async () => { await data.loadDemoData(false); toast("Demo data loaded."); });
   if (act === "reset") { if (!confirm("Reset all demo data to the Dec 12 state?")) return; return guarded(async () => { ui.cats = {}; ui.close.date = null; await data.loadDemoData(true); toast("Demo data reset."); }); }
@@ -560,7 +581,7 @@ document.addEventListener("submit", (e) => {
   const email = document.getElementById("si-email").value.trim(), pass = document.getElementById("si-pass").value;
   if (!email || !pass) { ui.signInError = "Enter your email and password."; return render(); }
   ui.signInError = "";
-  guarded(() => data.signInEmail(email, pass).catch((err) => { ui.signInError = authMessage(err); }));
+  guarded(() => data.signInEmail(email, pass).then(() => { location.hash = "#today"; }).catch((err) => { ui.signInError = authMessage(err); }));
 });
 
 document.addEventListener("input", (e) => {
@@ -572,6 +593,7 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
   const el = e.target;
+  if (!canEdit() && (el.dataset.biz || el.dataset.base !== undefined)) return;
   if (el.dataset.soldtime !== undefined && el.dataset.soldtime) { ui.close.sold[el.dataset.soldtime] = el.value; return; }
   if (el.dataset.act === "daypick") { location.hash = `#prep/${el.value}`; return; }
   if (el.dataset.biz) {
