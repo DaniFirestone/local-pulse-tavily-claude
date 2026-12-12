@@ -1,0 +1,738 @@
+{
+ "businessId": "scales-and-scones",
+ "business": {
+  "name": "Scales & Scones",
+  "location": "Post Alley, Pike Place Market, Seattle, WA 98101",
+  "timezone": "America/Los_Angeles",
+  "opens": "07:00",
+  "closes": "18:00",
+  "specialHours": {
+   "2026-12-24": {
+    "closes": "15:00",
+    "note": "Christmas Eve closes at 3 PM"
+   }
+  },
+  "radiusMiles": 2,
+  "demoToday": "2026-12-12",
+  "planThroughDays": 22,
+  "typicalByWeekday": [
+   520,
+   380,
+   360,
+   360,
+   390,
+   450,
+   560
+  ],
+  "maxDailyLift": 0.4,
+  "staffRules": [
+   {
+    "min": 1,
+    "staff": 4
+   },
+   {
+    "min": 451,
+    "staff": 5
+   },
+   {
+    "min": 521,
+    "staff": 6
+   }
+  ],
+  "categories": [
+   {
+    "id": "lam",
+    "name": "Laminated",
+    "mix": 0.35,
+    "leadDays": 3,
+    "commit": "start"
+   },
+   {
+    "id": "bread",
+    "name": "Bread",
+    "mix": 0.2,
+    "leadDays": 2,
+    "commit": "start"
+   },
+   {
+    "id": "sav",
+    "name": "Savory",
+    "mix": 0.15,
+    "leadDays": 1,
+    "commit": "start"
+   },
+   {
+    "id": "same",
+    "name": "Same-day",
+    "mix": 0.15,
+    "leadDays": 0,
+    "commit": "morning"
+   },
+   {
+    "id": "drink",
+    "name": "Drinks",
+    "mix": 0.15,
+    "leadDays": 2,
+    "commit": "order"
+   }
+  ],
+  "items": [
+   {
+    "id": "buns",
+    "name": "Morning buns",
+    "category": "lam",
+    "perCustomer": 0.313,
+    "split": [
+     0.6,
+     0.28,
+     0.12
+    ]
+   },
+   {
+    "id": "crois",
+    "name": "Croissants",
+    "category": "lam",
+    "perCustomer": 0.243,
+    "split": [
+     0.62,
+     0.38,
+     0
+    ]
+   },
+   {
+    "id": "sour",
+    "name": "Sourdough",
+    "category": "bread",
+    "perCustomer": 0.172,
+    "split": [
+     0.67,
+     0.33,
+     0
+    ]
+   },
+   {
+    "id": "country",
+    "name": "Country loaves",
+    "category": "bread",
+    "perCustomer": 0.084,
+    "split": [
+     0.6,
+     0.4,
+     0
+    ]
+   },
+   {
+    "id": "pies",
+    "name": "Salmon hand pies",
+    "category": "sav",
+    "perCustomer": 0.18,
+    "split": [
+     0.64,
+     0,
+     0.36
+    ]
+   },
+   {
+    "id": "scones",
+    "name": "Scones",
+    "category": "same",
+    "perCustomer": 0.079,
+    "split": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "id": "cookies",
+    "name": "Cookies",
+    "category": "same",
+    "perCustomer": 0.1,
+    "split": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "milkGallonsPerCustomer": 0.041,
+  "batches": [
+   {
+    "name": "Opening",
+    "fromOpen": -60
+   },
+   {
+    "name": "Top-up",
+    "fromOpen": 150
+   },
+   {
+    "name": "Last bake",
+    "fromClose": -180
+   }
+  ],
+  "stopBakingBeforeClose": 150,
+  "sources": [
+   {
+    "id": "market",
+    "name": "Market hours and closures",
+    "site": "pikeplacemarket.org"
+   },
+   {
+    "id": "holiday",
+    "name": "Holidays and shopping season",
+    "site": "Local news and event guides"
+   },
+   {
+    "id": "events",
+    "name": "Sports and big events",
+    "site": "Team schedules and arenas within 2 miles"
+   },
+   {
+    "id": "weather",
+    "name": "Weather",
+    "site": "weather.gov forecast"
+   },
+   {
+    "id": "marketEvents",
+    "name": "Market event calendar",
+    "site": "pikeplacemarket.org events"
+   }
+  ],
+  "sourcesOn": {
+   "market": true,
+   "holiday": true,
+   "events": true,
+   "weather": true,
+   "marketEvents": false
+  },
+  "watchedSearches": [
+   {
+    "source": "market",
+    "query": "Pike Place Market hours holiday closures",
+    "includeDomains": [
+     "pikeplacemarket.org"
+    ]
+   },
+   {
+    "source": "holiday",
+    "query": "downtown Seattle holiday shopping events next two weeks"
+   },
+   {
+    "source": "holiday",
+    "query": "Seattle Center events this month",
+    "includeDomains": [
+     "seattlecenter.com"
+    ]
+   },
+   {
+    "source": "events",
+    "query": "Seahawks Kraken home games Seattle schedule"
+   },
+   {
+    "source": "weather",
+    "query": "Seattle 7 day weather forecast",
+    "includeDomains": [
+     "weather.gov"
+    ]
+   },
+   {
+    "source": "marketEvents",
+    "query": "Pike Place Market events calendar",
+    "includeDomains": [
+     "pikeplacemarket.org"
+    ]
+   }
+  ],
+  "newcomerNotes": [
+   "The Market is fullest **Thursday through Monday**.",
+   "Closed only **Thanksgiving and Christmas Day**.",
+   "Cruise season, **late spring to early fall**: Pier 66 is a 10-minute walk, and passengers often stop in before boarding."
+  ]
+ },
+ "signals": [
+  {
+   "id": "hsw",
+   "title": "Holiday shopping weekend",
+   "short": "Holiday shopping",
+   "tag": "Shopping",
+   "source": "holiday",
+   "status": "accepted",
+   "effects": {
+    "2026-12-12": 0.14,
+    "2026-12-13": 0.1
+   },
+   "dateLabel": "Sat Dec 12 – Sun Dec 13",
+   "sub": "Sat 12 – Sun 13 · busy all day, heaviest late morning",
+   "todaySub": "Busy all day, heaviest late morning",
+   "when": "All day, heaviest late morning",
+   "who": "Locals and visitors shopping downtown",
+   "sure": "High · every December",
+   "why": "Second weekend of December. Downtown holiday shopping keeps the Market busy all weekend, and Thursday’s numbers showed it running strong.",
+   "found": "Found by Tavily · raised from +10% to +14% on Thu Dec 10"
+  },
+  {
+   "id": "kraken12",
+   "title": "Kraken vs. Predators, 7 PM",
+   "short": "Kraken, 7 PM",
+   "tag": "Sports",
+   "source": "events",
+   "status": "dismissed",
+   "effects": {
+    "2026-12-12": 0
+   },
+   "dateLabel": "Sat Dec 12",
+   "sub": "Sat 12, 7 PM · after we close",
+   "todaySub": "After close · little effect",
+   "when": "Puck drop 7 PM",
+   "who": "Hockey fans heading to Climate Pledge Arena",
+   "sure": "High · fixed time",
+   "why": "Home game at Climate Pledge Arena, 1–2 miles away. Fans gather in the evening, after we close.",
+   "found": "Found by Tavily · checked today 6:00 AM",
+   "fx": "lift × distance × hours × confidence",
+   "terms": [
+    {
+     "label": "Lift for this type",
+     "v": 0.1,
+     "note": "Big home game"
+    }
+   ],
+   "factors": [
+    {
+     "label": "Distance",
+     "v": 0.2,
+     "note": "1–2 mi away"
+    },
+    {
+     "label": "Fits our hours",
+     "v": 0,
+     "note": "Starts after we close"
+    },
+    {
+     "label": "Confidence",
+     "v": 1,
+     "note": "High · fixed time"
+    }
+   ],
+   "sourceUrl": "https://climatepledgearena.com",
+   "sourceName": "climatepledgearena.com"
+  },
+  {
+   "id": "hawks13",
+   "title": "Seahawks vs. Giants at home, 1:25 PM",
+   "short": "Seahawks home game",
+   "tag": "Sports",
+   "source": "events",
+   "status": "accepted",
+   "effects": {
+    "2026-12-13": 0.06
+   },
+   "dateLabel": "Sun Dec 13",
+   "sub": "Sun 13 · Lumen Field, 0.9 mi · fans pass through before kickoff",
+   "when": "Morning, before the 1:25 PM kickoff",
+   "who": "Fans walking through the Market to Lumen Field",
+   "sure": "High · fixed time",
+   "why": "Home game at Lumen Field, 0.9 miles south. Fans pass through the Market on the way in, mostly in the morning.",
+   "found": "Found by Tavily · seahawks.com",
+   "fx": "lift × distance × hours × confidence",
+   "terms": [
+    {
+     "label": "Lift for this type",
+     "v": 0.12,
+     "note": "Big home game"
+    }
+   ],
+   "factors": [
+    {
+     "label": "Distance",
+     "v": 0.5,
+     "note": "Under 1 mi"
+    },
+    {
+     "label": "Fits our hours",
+     "v": 1,
+     "note": "Fans arrive while we’re open"
+    },
+    {
+     "label": "Confidence",
+     "v": 1,
+     "note": "High · fixed time"
+    }
+   ],
+   "sourceUrl": "https://www.seahawks.com",
+   "sourceName": "seahawks.com"
+  },
+  {
+   "id": "xmkt14",
+   "title": "Christmas Market evenings",
+   "short": "Christmas Market evenings",
+   "tag": "Event",
+   "source": "holiday",
+   "status": "accepted",
+   "effects": {
+    "2026-12-14": 0.04,
+    "2026-12-15": 0.04,
+    "2026-12-16": 0.04,
+    "2026-12-17": 0.04
+   },
+   "dateLabel": "Mon Dec 14 – Thu Dec 17",
+   "sub": "Mon 14 – Thu 17 · Seattle Center, 1.2 mi · medium",
+   "when": "Late afternoon",
+   "who": "Visitors heading to the Christmas Market at Seattle Center",
+   "sure": "Medium",
+   "why": "Evening crowds ride the monorail from Westlake to the Christmas Market. A small late-day lift, mostly coffee and grab-and-go.",
+   "found": "Found by Tavily · parentmap.com"
+  },
+  {
+   "id": "peak18",
+   "title": "Peak holiday shopping weekend",
+   "short": "Peak holiday shopping",
+   "tag": "Shopping",
+   "source": "holiday",
+   "status": "accepted",
+   "effects": {
+    "2026-12-18": 0.12,
+    "2026-12-19": 0.18,
+    "2026-12-20": 0.2
+   },
+   "dateLabel": "Fri Dec 18 – Sun Dec 20",
+   "sub": "Fri 18 – Sun 20 · last full weekend before Christmas · high",
+   "when": "All day, long morning lines",
+   "who": "Downtown holiday shoppers",
+   "sure": "High · every December",
+   "why": "Last full weekend before Christmas. Downtown holiday shopping pulls crowds along Pike St. Expect long morning lines and early sell-outs.",
+   "found": "Found by Tavily · komonews.com"
+  },
+  {
+   "id": "xmkt",
+   "title": "Christmas Market + last-minute shopping",
+   "short": "Last-minute shopping",
+   "tag": "Shopping",
+   "source": "holiday",
+   "status": "accepted",
+   "effects": {
+    "2026-12-21": 0.04,
+    "2026-12-22": 0.04,
+    "2026-12-23": 0.1,
+    "2026-12-24": 0,
+    "2026-12-26": 0.03
+   },
+   "dateLabel": "Mon Dec 21 – Sat Dec 26",
+   "notes": {
+    "2026-12-23": "Last full weekday before Christmas",
+    "2026-12-24": "Counted in Christmas Eve rush"
+   },
+   "sub": "Mon 21 – Sat 26, closed Christmas · high confidence",
+   "when": "Afternoons and evenings",
+   "who": "Last-minute shoppers and Christmas Market visitors",
+   "sure": "High",
+   "why": "The final shopping days before Christmas. The lift builds through Wednesday, then picks up again on Saturday.",
+   "found": "Found by Tavily · rechecked daily"
+  },
+  {
+   "id": "eve",
+   "title": "Christmas Eve rush",
+   "short": "Christmas Eve rush",
+   "tag": "Holiday",
+   "source": "market",
+   "status": "new",
+   "effects": {
+    "2026-12-24": 0.35
+   },
+   "dateLabel": "Thu Dec 24",
+   "sub": "Thu 24 · locals stocking up · high confidence",
+   "when": "All day, peak 8–11 AM",
+   "who": "Locals, for the holiday table",
+   "sure": "High · fixed date",
+   "why": "Last shopping day before the Market closes for Christmas. Locals come early for loaves and pastry boxes, so bread jumps most.",
+   "sourceUrl": "https://www.pikeplacemarket.org/about-pike-place-market/plan-your-visit",
+   "sourceName": "pikeplacemarket.org · hours",
+   "found": "Found by Tavily · checked today 6:00 AM · rechecks daily",
+   "fx": "(lift + extra) × hours × confidence",
+   "terms": [
+    {
+     "label": "Lift for this type",
+     "v": 0.25,
+     "note": "Holiday eve"
+    },
+    {
+     "label": "Extra",
+     "v": 0.1,
+     "note": "Market closed next day"
+    }
+   ],
+   "factors": [
+    {
+     "label": "Fits our hours",
+     "v": 1,
+     "note": "Peak 8–11 AM, we’re open"
+    },
+    {
+     "label": "Confidence",
+     "v": 1,
+     "note": "High · fixed date"
+    }
+   ],
+   "categoryEffects": {
+    "lam": 0.35,
+    "bread": 0.8,
+    "sav": 0,
+    "same": 0.2,
+    "drink": 0.25
+   }
+  },
+  {
+   "id": "visitors",
+   "title": "Holiday-week visitors",
+   "short": "Holiday-week visitors",
+   "tag": "Visitors",
+   "source": "holiday",
+   "status": "review",
+   "effects": {
+    "2026-12-26": 0.12,
+    "2026-12-27": 0.12
+   },
+   "dateLabel": "Sat Dec 26 – Sun Dec 27",
+   "sub": "Sat 26 – Sun 27 · tourists, visiting family · medium · stacks with last-minute shopping on Sat",
+   "when": "Late morning to mid-afternoon",
+   "who": "Tourists and visiting family",
+   "sure": "Medium · varies by year",
+   "why": "The days after Christmas bring out-of-town family and tourists to the Market. On Saturday this stacks with last-minute shopping.",
+   "found": "Found by Tavily · checked today 6:00 AM",
+   "fx": "lift × hours × confidence",
+   "terms": [
+    {
+     "label": "Lift for this type",
+     "v": 0.2,
+     "note": "Holiday-week visitors"
+    }
+   ],
+   "factors": [
+    {
+     "label": "Fits our hours",
+     "v": 1,
+     "note": "Daytime sightseeing"
+    },
+    {
+     "label": "Confidence",
+     "v": 0.6,
+     "note": "Medium · varies by year"
+    }
+   ]
+  },
+  {
+   "id": "closed25",
+   "title": "Market closed Christmas Day",
+   "short": "Market closed",
+   "tag": "Closure",
+   "source": "market",
+   "status": "accepted",
+   "closes": [
+    "2026-12-25"
+   ],
+   "effects": {},
+   "dateLabel": "Fri Dec 25",
+   "sub": "Fri 25 · confirmed on pikeplacemarket.org",
+   "when": "All day",
+   "who": "Everyone: the Market is closed",
+   "sure": "Confirmed",
+   "why": "Pike Place Market closes on Christmas Day, so we plan no customers and no shifts.",
+   "sourceUrl": "https://www.pikeplacemarket.org/about-pike-place-market/plan-your-visit",
+   "sourceName": "pikeplacemarket.org · hours",
+   "found": "Found by Tavily · confirmed on pikeplacemarket.org"
+  },
+  {
+   "id": "weather",
+   "title": "Weather",
+   "tag": "Weather",
+   "source": "weather",
+   "status": "waiting",
+   "effects": {},
+   "dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-26",
+    "2026-12-27"
+   ],
+   "sub": "Too early to call · rechecks Tue 22"
+  },
+  {
+   "id": "kraken22",
+   "title": "Kraken vs. Sharks",
+   "short": "Kraken, 6:40 PM",
+   "tag": "Sports",
+   "source": "events",
+   "status": "dismissed",
+   "effects": {
+    "2026-12-22": 0
+   },
+   "dateLabel": "Tue Dec 22",
+   "sub": "Tue 22, 6:40 PM · after we close",
+   "when": "Puck drop 6:40 PM",
+   "who": "Hockey fans heading to Climate Pledge Arena",
+   "sure": "High · fixed time",
+   "why": "Home game at Climate Pledge Arena, 1–2 miles away. The crowd arrives after we close.",
+   "found": "Found by Tavily · checked today 6:00 AM",
+   "fx": "lift × distance × hours × confidence",
+   "terms": [
+    {
+     "label": "Lift for this type",
+     "v": 0.1,
+     "note": "Big home game"
+    }
+   ],
+   "factors": [
+    {
+     "label": "Distance",
+     "v": 0.2,
+     "note": "1–2 mi away"
+    },
+    {
+     "label": "Fits our hours",
+     "v": 0,
+     "note": "Starts 6:40 PM, after we close"
+    },
+    {
+     "label": "Confidence",
+     "v": 1,
+     "note": "High · fixed time"
+    }
+   ],
+   "sourceUrl": "https://climatepledgearena.com",
+   "sourceName": "climatepledgearena.com"
+  },
+  {
+   "id": "craftfair",
+   "title": "Example: pop-up craft fair, Sun 27",
+   "tag": "Event",
+   "source": "events",
+   "status": "cancelled",
+   "example": true,
+   "effects": {
+    "2026-12-27": 0
+   },
+   "previousEffect": 0.05,
+   "sub": "Organizer cancelled Wed · caught on the daily recheck"
+  }
+ ],
+ "days": [
+  {
+   "date": "2026-12-06",
+   "typical": 520,
+   "mainSignal": "Holiday shopping",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 560
+    },
+    "closeIn": {
+     "planned": 572
+    }
+   },
+   "actual": 548,
+   "sellouts": []
+  },
+  {
+   "date": "2026-12-07",
+   "typical": 380,
+   "mainSignal": "Seahawks vs. Cowboys (MNF)",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 395
+    },
+    "closeIn": {
+     "planned": 410
+    }
+   },
+   "actual": 421,
+   "sellouts": []
+  },
+  {
+   "date": "2026-12-08",
+   "typical": 360,
+   "mainSignal": "Rain",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 360
+    },
+    "closeIn": {
+     "planned": 345
+    }
+   },
+   "actual": 352,
+   "sellouts": []
+  },
+  {
+   "date": "2026-12-09",
+   "typical": 360,
+   "mainSignal": "—",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 360
+    },
+    "closeIn": {
+     "planned": 360
+    }
+   },
+   "actual": 371,
+   "sellouts": []
+  },
+  {
+   "date": "2026-12-10",
+   "typical": 390,
+   "mainSignal": "Holiday Night Market + Kraken",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 405
+    },
+    "closeIn": {
+     "planned": 460
+    }
+   },
+   "actual": 488,
+   "sellouts": [
+    {
+     "item": "Morning buns",
+     "time": "10:40"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "typical": 450,
+   "mainSignal": "Holiday shopping",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 470
+    },
+    "closeIn": {
+     "planned": 495
+    }
+   },
+   "actual": 503,
+   "sellouts": [
+    {
+     "item": "Scones",
+     "time": "14:15"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-12",
+   "typical": 560,
+   "mainSignal": "Holiday shopping weekend",
+   "snapshots": {
+    "twoWeek": {
+     "planned": 616,
+     "note": "+10% holiday shopping",
+     "at": "Nov 28"
+    },
+    "closeIn": {
+     "planned": 638,
+     "note": "+4% weekend shopping running strong",
+     "at": "Thu Dec 10"
+    }
+   }
+  }
+ ]
+}

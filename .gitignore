@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+.firebase/
+
+# Logs
+*.log
+firebase-debug.log*
+firestore-debug.log*
+
+# Local env files (DEMO_OWNER_EMAIL and other params are written here on deploy)
+functions/.env*
+.env*
+*.local
+
+# OS clutter
+.DS_Store

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Pulse · Scales &amp; Scones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#FF6A4D"></rect><path d="M6 18c4-5.5 10.5-6.5 16-2.5l6-4.5v14l-6-4.5C16.5 24.5 10 23.5 6 18z" fill="#FFFFFF"></path><circle cx="11" cy="17" r="1.4" fill="#FF6A4D"></circle></svg>
+      <span class="brand-name" id="bizName">Scales &amp; Scones</span>
+      <span class="pill" id="modePill" hidden>Demo mode</span>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a href="#today" data-nav="today">Today</a>
+      <a href="#plan" data-nav="plan">Plan</a>
+      <a href="#prep" data-nav="prep">Prep</a>
+      <a href="#lookback" data-nav="lookback">Look back</a>
+    </nav>
+    <div class="actions">
+      <button class="btn" type="button" id="editBiz" title="Coming in the configurable version">Edit</button>
+      <button class="btn icon" type="button" id="settingsBtn" aria-label="Settings and sources"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+    </div>
+  </div>
+</header>
+<main id="app" class="wrap" aria-live="polite"><p class="muted">Loading…</p></main>
+<div id="overlay"></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
