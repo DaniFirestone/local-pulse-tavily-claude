@@ -36,6 +36,7 @@ async function tavilySearch(apiKey, search) {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(45000), // one slow search can't hold up the rest
   });
   if (!res.ok) throw new Error(`Tavily ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const json = await res.json();
@@ -55,13 +56,17 @@ const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, "
 // Runs one business's watched searches. New results become "new" signals with no effect until the owner scores them.
 async function runSearches(bizId, business, apiKey) {
   const bizRef = db.collection("businesses").doc(bizId);
-  let added = 0, searches = 0;
-  for (const search of business.watchedSearches || []) {
-    if (search.source && (business.sourcesOn || {})[search.source] === false) continue; // switched off in Settings
-    searches++;
-    let results = [];
-    try { results = await tavilySearch(apiKey, search); }
-    catch (e) { logger.warn("Tavily search failed", { bizId, query: search.query, error: e.message }); continue; }
+  const started = Date.now();
+  const active = (business.watchedSearches || []).filter((x) => !(x.source && (business.sourcesOn || {})[x.source] === false)); // switched off in Settings
+  // All searches at once, so a refresh takes about as long as the slowest search.
+  const outcomes = await Promise.allSettled(active.map((x) => tavilySearch(apiKey, x)));
+  let added = 0, failed = 0, found = 0;
+  const searches = active.length;
+  for (let i = 0; i < active.length; i++) {
+    const search = active[i], o = outcomes[i];
+    if (o.status === "rejected") { failed++; logger.warn("Tavily search failed", { bizId, query: search.query, error: o.reason?.message }); continue; }
+    const results = o.value;
+    found += results.length;
     let newHere = 0;
     for (const r of results) {
       if (!r.url || !/^https:\/\//i.test(r.url) || newHere >= MAX_NEW_PER_SEARCH) continue;
@@ -84,8 +89,14 @@ async function runSearches(bizId, business, apiKey) {
       added++; newHere++;
     }
   }
-  await bizRef.set({ tavilyLastRunAt: FieldValue.serverTimestamp() }, { merge: true });
-  return { searches, added };
+  const result = { searches, failed, found, added, seconds: Math.round((Date.now() - started) / 1000) };
+  if (searches > 0 && failed === searches) {
+    // Every search failed (bad key, no credits, Tavily down): record it, but don't start the 10-minute wait.
+    await bizRef.set({ tavilyLastResult: { ...result, at: FieldValue.serverTimestamp() } }, { merge: true });
+    throw new HttpsError("unavailable", `All ${searches} Tavily searches failed. Check the TAVILY_API_KEY secret and your Tavily credits.`);
+  }
+  await bizRef.set({ tavilyLastRunAt: FieldValue.serverTimestamp(), tavilyLastResult: { ...result, at: FieldValue.serverTimestamp() } }, { merge: true });
+  return result;
 }
 
 // Freezes the plan (accepted signals only) two weeks out and two days out, so Look back can compare what was promised with what happened.
@@ -117,8 +128,10 @@ exports.dailyPulse = onSchedule(
     const businesses = await db.collection("businesses").get();
     for (const doc of businesses.docs) {
       try {
-        const result = await runSearches(doc.id, doc.data(), TAVILY_API_KEY.value());
-        await freezeSnapshots(doc.id, doc.data());
+        let result = {};
+        try { result = await runSearches(doc.id, doc.data(), TAVILY_API_KEY.value()); }
+        catch (e) { logger.error("dailyPulse searches failed", { bizId: doc.id, error: e.message }); }
+        await freezeSnapshots(doc.id, doc.data()); // snapshots still happen if Tavily is down
         logger.info("dailyPulse done", { bizId: doc.id, ...result });
       } catch (e) {
         logger.error("dailyPulse failed", { bizId: doc.id, error: e.message });

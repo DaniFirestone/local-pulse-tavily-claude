@@ -90,3 +90,7 @@ a.card:hover{border-color:var(--primary)}
 
 .tavily{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .btn.small-btn{height:34px;padding:0 12px;font-size:13px}
+.btn.running:disabled{opacity:1;border-color:var(--primary);color:var(--primary);background:var(--primary-tint);font-variant-numeric:tabular-nums}
+.spin{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}

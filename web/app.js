@@ -441,12 +441,33 @@ function lastRunText() {
   const when = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : day(d) === day(now) ? `today ${time}` : `${d.toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })}, ${time}`;
   return `Last run ${when}`;
 }
+function lastResultText() {
+  const r = B()?.tavilyLastResult;
+  if (!r || typeof r.searches !== "number") return "";
+  if (r.failed && r.failed === r.searches) return `All ${r.searches} searches failed`;
+  const bits = [`${r.searches - (r.failed || 0)} searches`, `${r.found ?? 0} results`, r.added ? `${r.added} new` : "nothing new"];
+  if (r.failed) bits.push(`${r.failed} failed`);
+  return bits.join(" · ");
+}
+// While a refresh runs, every Refresh button shows a ticking clock (updated in place, so typing elsewhere isn't disturbed).
+let runClock = null;
+const clockText = (ms) => { const sec = Math.floor(ms / 1000); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+function startClock() {
+  ui.runStart = Date.now(); ui.runError = "";
+  runClock = setInterval(() => document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = clockText(Date.now() - ui.runStart))), 250);
+}
+function stopClock() { clearInterval(runClock); runClock = null; }
 function tavilyBar() {
+  const running = ui.busy === "refresh";
   const wait = REFRESH_EVERY_MS - (Date.now() - lastRunMs());
-  const tooSoon = lastRunMs() > 0 && wait > 0;
+  const tooSoon = !running && lastRunMs() > 0 && wait > 0;
   if (tooSoon && !refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; render(); }, wait + 500);
-  const label = ui.busy === "refresh" ? "Searching Tavily…" : tooSoon ? `Refresh in ${Math.ceil(wait / 60000)} min` : "Refresh Tavily";
-  return `<span class="tavily"><span class="small muted">${esc(lastRunText())}</span><button class="btn small-btn" type="button" data-act="refresh"${ui.busy || tooSoon ? " disabled" : ""}>${label}</button></span>`;
+  const label = running ? `<span class="spin" aria-hidden="true"></span>Searching Tavily… <span data-clock>${clockText(Date.now() - ui.runStart)}</span>`
+    : tooSoon ? `Refresh in ${Math.ceil(wait / 60000)} min` : "Refresh Tavily";
+  const detail = ui.runError ? `<span class="small" style="color:#B42318">Refresh failed: ${esc(ui.runError)}</span>`
+    : running ? `<span class="small muted">Running ${(B()?.watchedSearches || []).length} searches at once, usually under a minute</span>`
+    : `<span class="small muted">${esc(lastRunText())}${lastResultText() ? ` · ${esc(lastResultText())}` : ""}</span>`;
+  return `<span class="tavily" aria-live="polite">${detail}<button class="btn small-btn${running ? " running" : ""}" type="button" data-act="refresh"${ui.busy || tooSoon ? " disabled" : ""}>${label}</button></span>`;
 }
 
 // ---------- routing and rendering ----------
@@ -552,7 +573,17 @@ document.addEventListener("click", (e) => {
     return guarded(() => data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), [id]: !on } }));
   }
   if (act === "watchevents") return guarded(async () => { await data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), marketEvents: true } }); toast("Now watching pikeplacemarket.org events. Tavily checks the calendar daily."); });
-  if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(r.added ? `Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"} on the Plan page` : `Tavily ran ${r.searches} searches · nothing new`); }, "refresh");
+  if (act === "refresh") {
+    startClock();
+    return guarded(async () => {
+      try {
+        const r = await data.refreshSignals();
+        const took = r.seconds != null ? ` in ${r.seconds}s` : "";
+        toast(r.added ? `Tavily done${took} · ${r.added} new signal${r.added === 1 ? "" : "s"} on the Plan page` : `Tavily done${took} · nothing new this time`);
+      } catch (e) { ui.runError = (e.message || "Something went wrong").replace(/^.*?:\s(?=[A-Z])/, ""); throw e; }
+      finally { stopClock(); }
+    }, "refresh");
+  }
   if (act === "load") return guarded(async () => { await data.loadDemoData(false); toast("Demo data loaded."); });
   if (act === "reset") { if (!confirm("Reset all demo data to the Dec 12 state?")) return; return guarded(async () => { ui.cats = {}; ui.close.date = null; await data.loadDemoData(true); toast("Demo data reset."); }); }
 });
