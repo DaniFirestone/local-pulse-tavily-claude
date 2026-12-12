@@ -101,7 +101,7 @@ function viewToday() {
       <a class="btn primary" href="#prep/${t}">Today’s bake sheet</a></div>
   </div>
   <section class="stack" aria-labelledby="sig">
-    <div class="row between"><h2 id="sig">Around the Market today</h2><span class="small muted">Found by Tavily · scored with Local Pulse rules</span></div>
+    <div class="row between"><div class="stack" style="gap:2px"><h2 id="sig">Around the Market today</h2><span class="small muted">Found by Tavily · scored with Local Pulse rules</span></div>${tavilyBar()}</div>
     ${todays.length ? todays.map((s) => { const v = s.status === "accepted" ? effectOn(s, t) : 0;
       const cls = v >= 0.1 ? "hot" : v > 0 ? "ok" : "neutral";
       return `<a class="sig" href="#signal/${encodeURIComponent(s.id)}/today"><span class="body"><span class="title">${esc(s.title)}</span><span class="small muted">${esc(s.todaySub || s.sub || "")}</span></span>
@@ -179,7 +179,7 @@ function viewPlan() {
       ${peak ? `<p class="small muted" style="margin:8px 10px 0">Units follow each accepted signal’s effect by category. <a href="#prep/${peak.date}">Open the ${esc(longDay(peak.date))} bake sheet</a></p>` : ""}</div>` : ""}
   </section>
   <section class="stack" aria-labelledby="sig">
-    <div class="row between"><h2 id="sig">Signals</h2><span class="small muted">Found by Tavily, rechecked daily at 6:00 AM · scored with Local Pulse rules</span></div>
+    <div class="row between"><div class="stack" style="gap:2px"><h2 id="sig">Signals</h2><span class="small muted">Found by Tavily, rechecked daily at 6:00 AM · scored with Local Pulse rules</span></div>${tavilyBar()}</div>
     ${list.map((s) => sigRow(s, "plan")).join("")}
     ${unscheduled.length ? `<h3 style="margin-top:8px">New from Tavily · needs a date and score</h3>${unscheduled.map((s) => sigRow(s, "plan")).join("")}` : ""}
     ${!list.length && !unscheduled.length ? `<div class="card muted">No signals yet. The numbers above are your baseline until Tavily starts on this week.</div>` : ""}
@@ -394,7 +394,7 @@ function viewSettings() {
     ${(b.sources || []).map((s) => { const on = (b.sourcesOn || {})[s.id] !== false, n = count(s.id);
       return `<div class="row between" style="border-top:1px solid var(--border-soft);padding-top:12px"><div class="stack" style="gap:2px;flex:1 1 260px"><strong style="font-size:14px">${esc(s.name)}</strong><span class="small muted">${esc(s.site)} · ${n ? n + (n === 1 ? " signal" : " signals") : "No signals yet"}</span></div>
         <button class="chip" type="button" role="switch" aria-checked="${on}" data-source="${esc(s.id)}"${ro}>${on ? "On" : "Off"}</button></div>`; }).join("")}
-    ${!canEdit() ? "" : `<div class="row" style="gap:8px;border-top:1px solid var(--border-soft);padding-top:12px"><button class="btn" type="button" data-act="refresh"${ui.busy ? " disabled" : ""}>Refresh signals now</button>
+    ${!canEdit() ? "" : `<div class="row" style="gap:8px;border-top:1px solid var(--border-soft);padding-top:12px">${tavilyBar()}
       <span class="small muted">New results arrive as “New” signals with no effect until you score and accept them.</span></div>`}</section>
   ${`<section class="card row between"><div class="stack" style="gap:4px;flex:1 1 320px"><h3>Demo data</h3><span class="small muted">Reset puts every signal, plan snapshot, close-out and setting back to the Dec 12 demo state. Anyone with the link can use the demo, so reset right before each run-through.</span></div>
     <div class="row" style="gap:8px"><button class="btn" type="button" data-act="reset"${ui.busy ? " disabled" : ""}>Reset demo data</button></div></section>`}`;
@@ -425,6 +425,30 @@ function introPanel() {
     </div></div></div>`;
 }
 
+
+// ---------- Tavily: last run + refresh (shown on Today, Plan and Settings) ----------
+const REFRESH_EVERY_MS = 10 * 60 * 1000; // same limit as the Cloud Function
+let refreshTimer = null;
+function lastRunMs() { const t = B()?.tavilyLastRunAt; return t?.toMillis ? t.toMillis() : t?.seconds ? t.seconds * 1000 : typeof t === "string" ? Date.parse(t) : 0; }
+function lastRunText() {
+  const ms = lastRunMs();
+  if (!ms) return "Not run yet · runs daily at 6:00 AM";
+  const tz = B()?.timezone || "America/Los_Angeles";
+  const d = new Date(ms), now = new Date();
+  const day = (x) => x.toLocaleDateString("en-US", { timeZone: tz });
+  const time = d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  const mins = Math.round((now - d) / 60000);
+  const when = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : day(d) === day(now) ? `today ${time}` : `${d.toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" })}, ${time}`;
+  return `Last run ${when}`;
+}
+function tavilyBar() {
+  const wait = REFRESH_EVERY_MS - (Date.now() - lastRunMs());
+  const tooSoon = lastRunMs() > 0 && wait > 0;
+  if (tooSoon && !refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = null; render(); }, wait + 500);
+  const label = ui.busy === "refresh" ? "Searching Tavily…" : tooSoon ? `Refresh in ${Math.ceil(wait / 60000)} min` : "Refresh Tavily";
+  return `<span class="tavily"><span class="small muted">${esc(lastRunText())}</span><button class="btn small-btn" type="button" data-act="refresh"${ui.busy || tooSoon ? " disabled" : ""}>${label}</button></span>`;
+}
+
 // ---------- routing and rendering ----------
 function route() { const [name, a, b2] = (location.hash.slice(1) || "today").split("/"); return { name, arg: a ? decodeURIComponent(a) : null, from: b2 || null }; }
 
@@ -452,8 +476,8 @@ function render() {
   paintToast();
 }
 
-async function guarded(fn) {
-  if (ui.busy) return; ui.busy = true; render();
+async function guarded(fn, what = true) {
+  if (ui.busy) return; ui.busy = what; render();
   try { await fn(); } catch (e) { toast(e.message || "Something went wrong"); console.error(e); }
   ui.busy = false; render();
 }
@@ -528,7 +552,7 @@ document.addEventListener("click", (e) => {
     return guarded(() => data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), [id]: !on } }));
   }
   if (act === "watchevents") return guarded(async () => { await data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), marketEvents: true } }); toast("Now watching pikeplacemarket.org events. Tavily checks the calendar daily."); });
-  if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(`Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"}`); });
+  if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(r.added ? `Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"} on the Plan page` : `Tavily ran ${r.searches} searches · nothing new`); }, "refresh");
   if (act === "load") return guarded(async () => { await data.loadDemoData(false); toast("Demo data loaded."); });
   if (act === "reset") { if (!confirm("Reset all demo data to the Dec 12 state?")) return; return guarded(async () => { ui.cats = {}; ui.close.date = null; await data.loadDemoData(true); toast("Demo data reset."); }); }
 });
