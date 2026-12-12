@@ -1,13 +1,13 @@
 // Local Pulse Cloud Functions
 // - dailyPulse:      every day at 6:00 AM Seattle time, runs each business's Tavily searches and freezes plan snapshots
-// - refreshSignals:  the "Refresh signals now" button (members only)
-// - loadDemoData:    loads or resets the Scales & Scones demo data (demo owner only)
+// - refreshSignals:  the "Refresh signals now" button (open demo; at most once every 10 minutes)
+// - loadDemoData:    loads or resets the Scales & Scones demo data (open demo; at most once every 15 seconds)
 
 const crypto = require("crypto");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
-const { defineSecret, defineString } = require("firebase-functions/params");
+const { defineSecret } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { addDays, todayIn, planFor } = require("./plan");
@@ -18,9 +18,10 @@ initializeApp();
 const db = getFirestore();
 
 const TAVILY_API_KEY = defineSecret("TAVILY_API_KEY");
-const DEMO_OWNER_EMAIL = defineString("DEMO_OWNER_EMAIL", { description: "Google account email that may load and reset the demo data" });
 
 const MAX_NEW_PER_SEARCH = 5;
+const REFRESH_EVERY_MS = 10 * 60 * 1000; // protects your Tavily credits, since anyone can press Refresh
+const RESET_EVERY_MS = 15 * 1000;
 
 // ---------- Tavily ----------
 async function tavilySearch(apiKey, search) {
@@ -105,15 +106,8 @@ async function freezeSnapshots(bizId, business) {
   }
 }
 
-async function requireMember(request, bizId) {
-  const email = request.auth?.token?.email;
-  if (!email || !(request.auth.token.email_verified || request.auth.token.firebase?.sign_in_provider === "password")) throw new HttpsError("unauthenticated", "Sign in first.");
-  if (typeof bizId !== "string" || !/^[a-z0-9-]{1,60}$/.test(bizId)) throw new HttpsError("invalid-argument", "Bad business id.");
-  const snap = await db.collection("businesses").doc(bizId).get();
-  if (!snap.exists) throw new HttpsError("not-found", "No such business.");
-  const access = await snap.ref.collection("private").doc("access").get();
-  if (!(access.data()?.memberEmails || []).includes(email)) throw new HttpsError("permission-denied", "Not a member of this business.");
-  return snap.data();
+function checkBizId(bizId) {
+  if (typeof bizId !== "string" || bizId !== demo.businessId) throw new HttpsError("invalid-argument", "Unknown business.");
 }
 
 // ---------- exported functions ----------
@@ -135,22 +129,28 @@ exports.dailyPulse = onSchedule(
 
 exports.refreshSignals = onCall({ secrets: [TAVILY_API_KEY], timeoutSeconds: 300 }, async (request) => {
   const bizId = request.data?.businessId;
-  const business = await requireMember(request, bizId);
-  return runSearches(bizId, business, TAVILY_API_KEY.value());
+  checkBizId(bizId);
+  const ref = db.collection("businesses").doc(bizId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError("not-found", "Load the demo data first.");
+  const last = snap.data().tavilyLastRunAt?.toMillis?.() || 0;
+  if (Date.now() - last < REFRESH_EVERY_MS) {
+    const mins = Math.ceil((REFRESH_EVERY_MS - (Date.now() - last)) / 60000);
+    throw new HttpsError("resource-exhausted", `Tavily ran recently. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`);
+  }
+  return runSearches(bizId, snap.data(), TAVILY_API_KEY.value());
 });
 
 exports.loadDemoData = onCall({ timeoutSeconds: 120 }, async (request) => {
-  const email = request.auth?.token?.email;
-  if (!email || !(request.auth.token.email_verified || request.auth.token.firebase?.sign_in_provider === "password")) throw new HttpsError("unauthenticated", "Sign in first.");
-  const owner = DEMO_OWNER_EMAIL.value().trim().toLowerCase();
-  if (email.toLowerCase() !== owner) throw new HttpsError("permission-denied", "Only the demo owner can load or reset demo data.");
+  checkBizId(request.data?.businessId);
   const bizRef = db.collection("businesses").doc(demo.businessId);
   const existing = await bizRef.get();
   if (existing.exists && !request.data?.reset) throw new HttpsError("already-exists", "Demo data is already loaded. Use Reset.");
+  const loadedAt = existing.data()?.loadedAt?.toMillis?.() || 0;
+  if (existing.exists && Date.now() - loadedAt < RESET_EVERY_MS) throw new HttpsError("resource-exhausted", "It was just reset. Give it a few seconds.");
   if (existing.exists) await db.recursiveDelete(bizRef);
   const batch = db.batch();
   batch.set(bizRef, { ...demo.business, loadedAt: FieldValue.serverTimestamp() });
-  batch.set(bizRef.collection("private").doc("access"), { memberEmails: [email] });
   for (const { id, ...signal } of demo.signals) batch.set(bizRef.collection("signals").doc(id), signal);
   for (const d of demo.days) batch.set(bizRef.collection("days").doc(d.date), d);
   await batch.commit();

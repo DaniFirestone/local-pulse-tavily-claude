@@ -17,7 +17,7 @@ const ORDER = { new: 0, review: 1, accepted: 2, waiting: 3, dismissed: 4, cancel
 
 // UI state that lives only in this browser tab
 const ui = {
-  week: 1, showUnits: false, hoursError: false, signInError: "", showIntro: true, busy: false, back: "today",
+  week: 1, showUnits: false, hoursError: false, showIntro: true, busy: false, back: "today",
   close: { date: null, editing: false, actual: "", left: "", sold: {}, error: false },
   cats: {}, // signalId -> { catId: "35" } unsaved edits on Signal detail
   toast: null,
@@ -38,8 +38,8 @@ const clock = (min, full) => { let h = Math.floor(min / 60) % 24; const m = min 
 const hm = (min) => String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
 
 const S = () => data.getState();
-const canEdit = () => S().mode === "demo" || S().canEdit === true;
-const isViewer = () => S().mode === "firebase" && !canEdit();
+const canEdit = () => true; // no sign-in: everyone with the link can use the demo
+const isViewer = () => false;
 const B = () => S().business;
 const sigs = () => S().signals;
 const today = () => todayIn(B().timezone, B().demoToday);
@@ -378,7 +378,7 @@ function viewSettings() {
   const ro = canEdit() ? "" : " disabled";
   const count = (src) => sigs().filter((s) => s.source === src).length;
   return `
-  <div class="row between"><div class="stack" style="gap:6px"><h1>Settings</h1><p class="muted" style="margin:0">${st.mode === "demo" ? "Demo mode: changes last until you reload." : canEdit() ? "Changes apply right away to every screen." : "View only. The owner’s changes show up here live."}</p></div>
+  <div class="row between"><div class="stack" style="gap:6px"><h1>Settings</h1><p class="muted" style="margin:0">${st.mode === "demo" ? "Demo mode: changes last until you reload." : "Changes save to the live database and show up on every open screen."}</p></div>
     <a class="btn primary big" href="#${esc(ui.back || "today")}">Done</a></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
     <section class="card stack" style="gap:14px"><h3>Business</h3>
@@ -396,40 +396,14 @@ function viewSettings() {
         <button class="chip" type="button" role="switch" aria-checked="${on}" data-source="${esc(s.id)}"${ro}>${on ? "On" : "Off"}</button></div>`; }).join("")}
     ${!canEdit() ? "" : `<div class="row" style="gap:8px;border-top:1px solid var(--border-soft);padding-top:12px"><button class="btn" type="button" data-act="refresh"${ui.busy ? " disabled" : ""}>Refresh signals now</button>
       <span class="small muted">New results arrive as “New” signals with no effect until you score and accept them.</span></div>`}</section>
-  ${st.user?.viewer ? "" : `<section class="card row between"><div class="stack" style="gap:4px;flex:1 1 320px"><h3>Demo data</h3><span class="small muted">Reset puts every signal, plan snapshot, close-out and setting back to the Dec 12 demo state. Use it before each run-through.</span></div>
-    <div class="row" style="gap:8px"><button class="btn" type="button" data-act="reset"${ui.busy ? " disabled" : ""}>Reset demo data</button>${st.mode === "firebase" ? `<button class="btn" type="button" data-act="signout">Sign out</button>` : ""}</div></section>`}`;
+  ${`<section class="card row between"><div class="stack" style="gap:4px;flex:1 1 320px"><h3>Demo data</h3><span class="small muted">Reset puts every signal, plan snapshot, close-out and setting back to the Dec 12 demo state. Anyone with the link can use the demo, so reset right before each run-through.</span></div>
+    <div class="row" style="gap:8px"><button class="btn" type="button" data-act="reset"${ui.busy ? " disabled" : ""}>Reset demo data</button></div></section>`}`;
 }
 
-function viewSignIn() {
-  return `<div class="center"><form class="card stack" data-form="signin" style="width:100%;max-width:400px;gap:14px;padding:32px" novalidate>
-    <a href="#today" class="small" style="text-decoration:none">← Back to the live view</a>
-    <h1 style="font-size:24px">Owner sign in</h1><p class="muted" style="margin:0">Sign in to plan with Scales &amp; Scones. Visitors don’t need an account.</p>
-    <label class="stack" for="si-email" style="gap:4px"><span class="small muted">Email</span><input id="si-email" type="email" autocomplete="username" required></label>
-    <label class="stack" for="si-pass" style="gap:4px"><span class="small muted">Password</span><input id="si-pass" type="password" autocomplete="current-password" required></label>
-    ${ui.signInError ? `<p class="small" role="alert" style="margin:0;font-weight:600">${esc(ui.signInError)}</p>` : ""}
-    <button class="btn primary big" type="submit"${ui.busy ? " disabled" : ""}>Sign in</button>
-    <button class="btn" type="button" data-act="forgot" style="border:none;background:none;color:var(--primary);height:auto;padding:0;align-self:flex-start">Forgot password?</button>
-    <div class="row" style="gap:10px;color:var(--muted)"><span style="flex:1;border-top:1px solid var(--border)"></span><span class="small">or</span><span style="flex:1;border-top:1px solid var(--border)"></span></div>
-    <button class="btn big" type="button" data-act="signin">Sign in with Google</button></form></div>`;
-}
-const AUTH_ERRORS = {
-  "auth/invalid-credential": "That email and password don’t match.", "auth/wrong-password": "That email and password don’t match.",
-  "auth/user-not-found": "That email and password don’t match.", "auth/invalid-email": "Enter a valid email address.",
-  "auth/too-many-requests": "Too many tries. Wait a minute, or reset your password.", "auth/missing-password": "Enter your password.",
-  "auth/user-disabled": "This account is turned off in Firebase.",
-};
-const authMessage = (e) => AUTH_ERRORS[e?.code] || "Couldn’t sign in. Check your email and password.";
 function viewNoData() {
-  const st = S();
-  if (st.error === "viewer-off") return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>Viewing isn’t switched on yet</h2>
-    <p class="muted" style="margin:0">Turn on <strong>Anonymous</strong> sign-in in Firebase Authentication so visitors can watch, or sign in as the owner.</p>
-    <a class="btn primary" href="#signin" style="align-self:flex-start">Owner sign in</a></div></div>`;
-  if (st.user?.viewer) return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>Not set up yet</h2>
-    <p class="muted" style="margin:0">The owner hasn’t loaded the demo data. Check back in a moment.</p>
-    <a class="small" href="#signin">Owner sign in</a></div></div>`;
   return `<div class="center"><div class="card stack" style="max-width:460px;gap:12px"><h2>No business data yet</h2>
-    <p class="muted" style="margin:0">Load the Scales &amp; Scones demo data to start. Only the email set as DEMO_OWNER_EMAIL can do this.</p>
-    <div class="row" style="gap:8px"><button class="btn primary" type="button" data-act="load"${ui.busy ? " disabled" : ""}>Load demo data</button>${st.mode === "firebase" ? `<button class="btn" type="button" data-act="signout">Sign out</button>` : ""}</div></div></div>`;
+    <p class="muted" style="margin:0">Load the Scales &amp; Scones demo data to start.</p>
+    <button class="btn primary" type="button" data-act="load" style="align-self:flex-start"${ui.busy ? " disabled" : ""}>Load demo data</button></div></div>`;
 }
 
 function introPanel() {
@@ -456,17 +430,11 @@ function route() { const [name, a, b2] = (location.hash.slice(1) || "today").spl
 
 function render() {
   const st = S();
-  const signingIn = location.hash.startsWith("#signin");
-  document.body.classList.toggle("signed-out", signingIn);
   const pill = document.getElementById("modePill");
   pill.hidden = !(st.mode === "demo" || st.business?.demoToday);
   pill.textContent = st.mode === "demo" ? "Demo mode" : "Sample bakery · real local events";
-  if (signingIn) {
-    if (st.user && !st.user.viewer && st.ready) { location.hash = "#today"; return; }
-    app.innerHTML = viewSignIn(); overlay.innerHTML = ""; paintToast(); return;
-  }
+
   if (!st.ready) { app.innerHTML = `<p class="muted">Loading…</p>`; return; }
-  if (!st.user) { app.innerHTML = `<p class="muted">Loading…</p>`; return; }
   if (!st.business) { app.innerHTML = viewNoData(); overlay.innerHTML = ""; return; }
   document.getElementById("bizName").textContent = st.business.name?.trim() || "Your business";
   const r = route();
@@ -476,9 +444,7 @@ function render() {
   const sb = document.getElementById("settingsBtn"); r.name === "settings" ? sb.setAttribute("aria-current", "page") : sb.removeAttribute("aria-current");
   const views = { today: viewToday, plan: viewPlan, signal: () => viewSignal(r.arg, r.from), prep: () => viewPrep(r.arg), lookback: viewLookBack, settings: viewSettings };
   const focusId = document.activeElement?.id;
-  document.getElementById("editBiz").hidden = !!st.user?.viewer;
-  const banner = isViewer() ? `<div class="live" role="status"><span class="dot" aria-hidden="true"></span><span><strong>You’re watching live.</strong> Changes appear here as they’re made.</span><a href="#signin" class="small">Owner sign in</a></div>` : "";
-  app.innerHTML = banner + (views[r.name] || viewToday)();
+  app.innerHTML = (views[r.name] || viewToday)();
   if (focusId && /^(base\d|bizname|opens|closes|total|left|cat-\w+)$/.test(focusId)) { const el = document.getElementById(focusId); if (el) { el.focus(); try { const v = el.value; el.value = ""; el.value = v; } catch { /* number inputs */ } } }
   overlay.innerHTML = r.name === "today" && ui.showIntro ? introPanel() : "";
   paintToast();
@@ -506,11 +472,9 @@ async function decide(id, status, extra = {}) {
   toast(text.trim(), "Undo", () => guarded(async () => { await data.updateSignal(id, before); toast(`Undone. “${s.title}” is back to ${STATUS[before.status]?.[0].toLowerCase() || before.status}.`); }));
 }
 
-const WRITE_ACTS = ["saveclose", "editclose", "resetcats", "savecats", "watchevents", "refresh", "reset"];
 document.addEventListener("click", (e) => {
   const el = e.target.closest("button"); if (!el) return;
   const act = el.dataset.act;
-  if (!canEdit() && S().business && !(act === "reset" && !S().user?.viewer) && (WRITE_ACTS.includes(act) || el.dataset.accept || el.dataset.decide || el.dataset.source || el.dataset.sold)) return;
   if (el.id === "editBiz") return (location.hash = "#settings");
   if (el.id === "settingsBtn") return (location.hash = "#settings");
   if (act === "toast") { const fn = ui.toast?.fn; ui.toast = null; paintToast(); return fn && fn(); }
@@ -562,26 +526,9 @@ document.addEventListener("click", (e) => {
     return guarded(() => data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), [id]: !on } }));
   }
   if (act === "watchevents") return guarded(async () => { await data.updateBusiness({ sourcesOn: { ...(B().sourcesOn || {}), marketEvents: true } }); toast("Now watching pikeplacemarket.org events. Tavily checks the calendar daily."); });
-  if (act === "signin") return data.signIn().then(() => { location.hash = "#today"; }).catch((err) => { if (err?.code !== "auth/popup-closed-by-user") toast(err.message); });
-  if (act === "forgot") {
-    const email = document.getElementById("si-email")?.value.trim();
-    if (!email) { ui.signInError = "Enter your email first, then tap Forgot password."; return render(); }
-    return data.resetPassword(email).then(() => toast("If that email has an account, a reset link is on its way."))
-      .catch(() => toast("If that email has an account, a reset link is on its way."));
-  }
-  if (act === "signout") return data.signOutUser().then(() => { location.hash = "#today"; toast("Signed out. You’re back on the live view."); });
   if (act === "refresh") return guarded(async () => { const r = await data.refreshSignals(); toast(`Tavily ran ${r.searches} searches · ${r.added} new signal${r.added === 1 ? "" : "s"}`); });
   if (act === "load") return guarded(async () => { await data.loadDemoData(false); toast("Demo data loaded."); });
   if (act === "reset") { if (!confirm("Reset all demo data to the Dec 12 state?")) return; return guarded(async () => { ui.cats = {}; ui.close.date = null; await data.loadDemoData(true); toast("Demo data reset."); }); }
-});
-
-document.addEventListener("submit", (e) => {
-  if (e.target.dataset.form !== "signin") return;
-  e.preventDefault();
-  const email = document.getElementById("si-email").value.trim(), pass = document.getElementById("si-pass").value;
-  if (!email || !pass) { ui.signInError = "Enter your email and password."; return render(); }
-  ui.signInError = "";
-  guarded(() => data.signInEmail(email, pass).then(() => { location.hash = "#today"; }).catch((err) => { ui.signInError = authMessage(err); }));
 });
 
 document.addEventListener("input", (e) => {
@@ -593,7 +540,6 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
   const el = e.target;
-  if (!canEdit() && (el.dataset.biz || el.dataset.base !== undefined)) return;
   if (el.dataset.soldtime !== undefined && el.dataset.soldtime) { ui.close.sold[el.dataset.soldtime] = el.value; return; }
   if (el.dataset.act === "daypick") { location.hash = `#prep/${el.value}`; return; }
   if (el.dataset.biz) {

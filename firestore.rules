@@ -1,65 +1,46 @@
 rules_version = '2';
 
-// Visitors (anonymous sign-in) can read everything except the member list, so they can watch the demo live.
-// Owners and staff are listed by email in businesses/{id}/private/access.memberEmails; only they can write,
-// and only close-outs, signal decisions and the Settings fields.
-// Note: "locked" signals (today or earlier) are enforced in the app, not here.
-// Plans, snapshots, Tavily results and the member list are written by Cloud Functions (admin access).
+// Open demo: no sign-in. Anyone with the link can read everything and make the same few changes the app makes:
+// signal decisions, close-outs and the Settings fields. Every write is checked for shape and size.
+// Plans, snapshots, Tavily results and special hours are written only by Cloud Functions (admin access).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Anyone signed in (visitors use anonymous sign-in) may READ, so the demo can be watched live.
-    function signedIn() {
-      return request.auth != null;
-    }
-    // Writers must be on the member list in businesses/{id}/private/access, which visitors can't read.
-    // Google accounts are verified; email/password accounts made in the Firebase console are not, so allow those too.
-    function isMember(bizId) {
-      return request.auth != null
-        && 'email' in request.auth.token && request.auth.token.email is string
-        && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password')
-        && request.auth.token.email in get(/databases/$(database)/documents/businesses/$(bizId)/private/access).data.memberEmails;
-    }
-
     match /businesses/{bizId} {
-      allow read: if signedIn();
-      // Settings screen: name, hours, typical customers, Tavily source switches. Nothing else.
-      allow update: if isMember(bizId)
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'opens', 'closes', 'typicalByWeekday', 'sourcesOn'])
-        && validSettings();
+      allow read: if true;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['name', 'opens', 'closes', 'typicalByWeekday', 'sourcesOn'])
+                    && validSettings();
       allow create, delete: if false;
 
-      match /private/{docId} {
-        allow read: if isMember(bizId);
-        allow write: if false;
-      }
-
       match /signals/{signalId} {
-        allow read: if signedIn();
-        allow update: if isMember(bizId)
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'override', 'decidedAt', 'decidedBy'])
-          && request.resource.data.status in ['new', 'review', 'accepted', 'dismissed']
-          && request.resource.data.decidedBy == request.auth.uid;
+        allow read: if true;
+        allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['status', 'override', 'decidedAt', 'decidedBy'])
+                      && request.resource.data.status in ['new', 'review', 'accepted', 'dismissed']
+                      && request.resource.data.decidedBy == 'guest'
+                      && (request.resource.data.override == null || request.resource.data.override is map);
         allow create, delete: if false;
       }
 
       match /days/{date} {
-        allow read: if signedIn();
-        allow create: if isMember(bizId)
-          && request.resource.data.keys().hasOnly(['date', 'actual', 'sellouts', 'leftovers', 'closedOutAt', 'closedOutBy'])
-          && validCloseOut(date);
-        allow update: if isMember(bizId)
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['date', 'actual', 'sellouts', 'leftovers', 'closedOutAt', 'closedOutBy'])
-          && validCloseOut(date);
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['date', 'actual', 'sellouts', 'leftovers', 'closedOutAt', 'closedOutBy'])
+                      && validCloseOut(date);
+        allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['date', 'actual', 'sellouts', 'leftovers', 'closedOutAt', 'closedOutBy'])
+                      && validCloseOut(date);
         allow delete: if false;
       }
 
       match /sources/{sourceId} {
-        allow read: if signedIn();
+        allow read: if true;
         allow write: if false;
+      }
+
+      // Left from the earlier sign-in version; nothing reads or writes it now.
+      match /private/{docId} {
+        allow read, write: if false;
       }
     }
 
@@ -76,10 +57,10 @@ service cloud.firestore {
     function validCloseOut(date) {
       let d = request.resource.data;
       return d.date == date
-        && d.actual is int && d.actual >= 0 && d.actual < 100000
+        && d.actual is int && d.actual > 0 && d.actual < 10000
         && d.sellouts is list && d.sellouts.size() <= 50
         && d.leftovers is string && d.leftovers.size() <= 200
-        && d.closedOutBy == request.auth.uid;
+        && d.closedOutBy == 'guest';
     }
   }
 }

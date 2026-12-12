@@ -1,6 +1,6 @@
 # Local Pulse · Scales & Scones (Firebase)
 
-The demo app on Firebase: Firestore stores the data, Firebase Auth handles Google sign-in, Hosting serves the web app, and a Cloud Function runs the Tavily searches every morning at 6:00 Seattle time.
+The demo app on Firebase: Firestore stores the data, Hosting serves the web app, and a Cloud Function runs the Tavily searches every morning at 6:00 Seattle time.
 
 Same screens as the design (Today, Plan, Signal detail, Prep, Look back) plus a working Settings screen behind the gear icon.
 
@@ -31,7 +31,7 @@ You need: a Google account, your Tavily API key (app.tavily.com), and Node.js 22
 1. **Create a project**, e.g. `local-pulse-demo`. Google Analytics is optional.
 2. **Upgrade to the Blaze plan** (bottom-left, "Upgrade"). Cloud Functions and Secret Manager need it. The demo stays inside the free allowance; set a budget alert (e.g. $5) while you're there.
 3. **Build › Firestore Database › Create database**: choose **production mode** and location **us-west1 (Oregon)**.
-4. **Build › Authentication › Get started**, then turn on **Anonymous** (so visitors can watch without an account) and **Google** and/or **Email/Password** sign-in for you. For email/password, add your user under **Users**, and under **Settings › User actions** turn off **Enable create (sign-up)** so only accounts you add can sign in.
+4. No Authentication setup needed: the demo has no sign-in.
 5. **Project settings (gear) › Your apps › Web (`</>`)**: register an app called "Local Pulse". Copy the `firebaseConfig` it shows.
 
 ### 2. In this folder
@@ -56,25 +56,27 @@ You need: a Google account, your Tavily API key (app.tavily.com), and Node.js 22
     ```
     firebase deploy
     ```
-    The first deploy asks for **DEMO_OWNER_EMAIL**: enter the Google account you'll sign in with. It may also ask to turn on a few Google Cloud APIs: say yes. It takes a few minutes.
+    It may ask to turn on a few Google Cloud APIs: say yes. It takes a few minutes.
 
 ### 3. First run
 
-11. Open `https://YOUR-PROJECT-ID.web.app`, click **Owner sign in**, sign in, and click **Load demo data**.
+11. Open `https://YOUR-PROJECT-ID.web.app` and click **Load demo data**.
 
-You're live. The Dec 12 demo data is loaded and you're the only member.
+You're live with the Dec 12 demo data.
 
 ---
 
 ## Sharing it while you demo
 
-Share the site link. Visitors are signed in anonymously and see everything **live and read-only**, with a “You’re watching live” banner: when you accept a signal or save a close-out on your laptop, their screens update within a second. Only you (signed in via **Owner sign in**) can change anything. The member list lives in `businesses/{id}/private/access`, which visitors can't read, and decisions are signed with a user id, not an email.
+Share the site link. There's no sign-in: everyone with the link sees the same live data and can use every screen. When anyone accepts a signal or saves a close-out, every open screen updates within a second, which is how the audience sees it's a real database.
+
+**The trade-off:** anyone with the link can change the data or reset it. It's all sample data, and **Reset demo data** puts it back in seconds. To protect your Tavily credits, **Refresh signals now** runs at most once every 10 minutes (and Reset at most once every 15 seconds). If the link ever gets abused, turn on **App Check** in the Firebase console, or take the site down with `firebase hosting:disable`.
 
 ## Before each demo
 
-Gear icon › **Reset demo data**. This puts every signal, plan snapshot and close-out back to the Dec 12 state, so a rehearsal doesn't leak into the real run.
+Gear icon › **Reset demo data**, right before you start, since anyone with the link may have clicked around. This puts every signal, plan snapshot and close-out back to the Dec 12 state, so a rehearsal doesn't leak into the real run.
 
-**Live Tavily moment:** gear icon (Settings) › **Refresh signals now** runs all the watched searches live. New finds appear on the Plan page under "New from Tavily · needs a date and score". Open one, add the day and a %, and accept it to see the plan move.
+**Live Tavily moment:** gear icon (Settings) › **Refresh signals now** runs all the watched searches live (once every 10 minutes at most). New finds appear on the Plan page under "New from Tavily · needs a date and score". Open one, add the day and a %, and accept it to see the plan move.
 
 ---
 
@@ -92,14 +94,14 @@ functions/              Cloud Functions (Node 22, region us-west1)
   index.js              dailyPulse (6 AM), refreshSignals, loadDemoData
   plan.js               GENERATED copy of web/plan.js (npm run sync; also runs on deploy)
   demo-data.json        GENERATED copy of web/demo-data.json (same sync)
-firestore.rules         who can read and write what
+firestore.rules         what the browser may write
 firebase.json, .firebaserc
 ```
 
 **Firestore layout**
 
 ```
-businesses/{businessId}           setup, typical customers by weekday, items, categories, weights, memberEmails
+businesses/{businessId}           setup, typical customers by weekday, items, categories, weights
   signals/{signalId}              one per event: effects by date, category effects, status, owner override
   days/{YYYY-MM-DD}               frozen plan snapshots (twoWeek, closeIn) + close-out (actual, sellouts, leftovers)
   sources/{id}                    raw Tavily results, for traceability
@@ -109,7 +111,7 @@ businesses/{businessId}           setup, typical customers by weekday, items, ca
 
 **Settings:** business name, opening and closing times, typical customers by weekday, and five Tavily source switches. Changes save to Firestore and every screen recalculates right away. A source that's switched off drops its signals from the plan and isn't searched by the daily job.
 
-**Security (firestore.rules):** only emails in `memberEmails` can read a business. The browser can write just three things: close-outs, signal decisions and the Settings fields, each checked for shape (decisions and close-outs are signed with the user's email). Everything else (plans, snapshots, Tavily results, the member list, special hours) is written only by the Cloud Functions.
+**Security (firestore.rules):** anyone can read. The browser can write just three things: close-outs, signal decisions and the Settings fields, each checked for shape and size (decisions and close-outs are marked `guest`). It can't create or delete anything. Everything else (plans, snapshots, Tavily results, special hours) is written only by the Cloud Functions.
 
 ---
 
@@ -122,4 +124,4 @@ businesses/{businessId}           setup, typical customers by weekday, items, ca
 - **Locked signals.** Signals for today or earlier can't be changed in the app. The database rules don't enforce this, because they can't reliably compare a signal's dates with the business's local date.
 - **Special hours** (Christmas Eve closes at 3 PM) live in `specialHours` on the business document; edit them in the Firestore console.
 - **Changing the formula or the demo data:** edit `web/plan.js` or `web/demo-data.json`; the copies in `functions/` are regenerated on every deploy.
-- **Adding staff:** add their Google email to `memberEmails` on the business document in the Firestore console.
+- **A real business later** would need sign-in back: Firebase Auth plus rules that check membership. This demo leaves it out on purpose.
